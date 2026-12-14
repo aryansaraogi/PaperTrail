@@ -1,0 +1,73 @@
+[project]
+name = "papertrail"
+version = "0.1.0"
+description = "Agents turn business documents into a validated, queryable PostgreSQL database."
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "alembic>=1.13",
+    "apscheduler>=3.10,<4",
+    "fastapi>=0.115",
+    "mcp>=1.9,<2",
+    "openpyxl>=3.1",
+    "pdf2image>=1.17",
+    "pdfplumber>=0.11",
+    "pillow>=10.4",
+    "psycopg[binary]>=3.2",
+    "pydantic>=2.8",
+    "pydantic-settings>=2.4",
+    "pytesseract>=0.3.13",
+    "python-docx>=1.1",
+    "python-multipart>=0.0.9",
+    "rapidfuzz>=3.9",
+    "reportlab>=4.2",
+    "sqlalchemy>=2.0.31,<2.1",
+    "sqlglot>=25",
+    "structlog>=24.4",
+    "uvicorn>=0.30",
+    "watchdog>=4",
+]
+
+[dependency-groups]
+dev = [
+    "faker>=26",
+    "honcho>=2",
+    "httpx>=0.27",
+    "mypy>=1.11",
+    "numpy>=2",
+    "pypdf>=4.3",
+    "pytest>=8.3",
+    "pytest-asyncio>=0.24",
+    "ruff>=0.6",
+    "types-openpyxl",
+]
+
+[tool.uv]
+# The repo is run in place (`uv run python -m worker.main`), never built or published.
+package = false
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["web", "runtime", "storage"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF", "BLE", "S110", "S112"]
+ignore = ["RUF001", "RUF002", "RUF003"]
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "fastapi.File"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+files = ["core", "mcp_servers"]
+plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = ["pdfplumber.*", "pytesseract.*", "pdf2image.*", "reportlab.*", "apscheduler.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+asyncio_mode = "auto"

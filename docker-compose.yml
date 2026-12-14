@@ -1,0 +1,29 @@
+name: papertrail
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: postgres
+    # Loopback only: the app has no auth, so nothing should be reachable from the network.
+    ports: ["127.0.0.1:5432:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/init.sql:/docker-entrypoint-initdb.d/10-papertrail.sql:ro
+    healthcheck:
+      # Checks the last database init.sql creates, so "healthy" means init has finished.
+      test: ["CMD-SHELL", "psql -h 127.0.0.1 -U postgres -d papertrail_eval -c 'select 1' >/dev/null"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  adminer:
+    image: adminer:5
+    profiles: ["debug"]
+    ports: ["127.0.0.1:8080:8080"]
+    depends_on: [postgres]
+
+volumes:
+  pgdata:

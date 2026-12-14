@@ -1,0 +1,25 @@
+# secrets / local config
+.env
+runtime/mcp-servers*.json
+
+# python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# node
+node_modules/
+web/dist/
+*.tsbuildinfo
+
+# data
+storage/*
+!storage/.gitkeep
+inbox/*
+!inbox/.gitkeep
+eval/data/*
+!eval/data/sample/
+eval/storage/
