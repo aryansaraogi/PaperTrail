@@ -74,8 +74,8 @@ class Settings(BaseSettings):
                     return str(candidate)
         return None
 
-    def resolve_poppler(self) -> str | None:
-        """Directory holding pdftoppm, or None to let pdf2image search PATH."""
+    def resolve_poppler(self) -> str:
+        """Directory holding pdftoppm, or "" to let pdf2image search PATH."""
         if self.poppler_path:
             return self.poppler_path
         if found := shutil.which("pdftoppm"):
@@ -85,7 +85,7 @@ class Settings(BaseSettings):
             packages = Path(local) / "Microsoft" / "WinGet" / "Packages"
             for exe in sorted(packages.glob("*Poppler*/*/Library/bin/pdftoppm.exe"), reverse=True):
                 return str(exe.parent)
-        return None
+        return ""
 
 
 @lru_cache
