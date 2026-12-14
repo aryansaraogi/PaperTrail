@@ -1,6 +1,9 @@
 # Recipes stick to plain commands so they run under both sh and Windows cmd.
 N ?= 200
 
+# honcho relays Vite's output, which the Windows default code page cannot encode.
+export PYTHONUTF8 = 1
+
 .PHONY: install db migrate dev test lint format seed eval
 
 install:

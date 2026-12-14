@@ -22,6 +22,7 @@ class Settings(BaseSettings):
     )
     storage_dir: Path = Path("./storage")
     inbox_dir: Path = Path("./inbox")
+    api_port: int = 8010
 
     agent_runtime: str = "claude_code"
     claude_bin: str = "claude"
