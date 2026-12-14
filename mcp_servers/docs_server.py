@@ -74,7 +74,7 @@ def parse_document(document_id: DocumentId) -> ToolResult:
                     document_id=document_id,
                 )
                 continue
-            image_path = f"pages/{sha256}/{page.page_number}.png"
+            image_path = f"pages/{sha256}/{page.page_number}.jpg"
             save_preview(page.image, settings.storage_dir / image_path)
             with session_scope() as session:
                 session.add(

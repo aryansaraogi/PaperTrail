@@ -75,6 +75,18 @@ def require_document(session: Session, document_id: int) -> Document:
     return document
 
 
+def _without_titles(schema: Any) -> Any:
+    """Drop Pydantic's generated titles. They repeat the property names, and every agent run
+    pays for the tokens."""
+    if isinstance(schema, dict):
+        return {
+            key: _without_titles(value)
+            for key, value in schema.items()
+            if not (key == "title" and isinstance(value, str))
+        }
+    return [_without_titles(v) for v in schema] if isinstance(schema, list) else schema
+
+
 class PaperTrailMCP(FastMCP[Any]):
     """FastMCP whose tools always answer with JSON, including for bad input."""
 
@@ -104,6 +116,9 @@ class PaperTrailMCP(FastMCP[Any]):
                 }
 
         self.add_tool(wrapper, structured_output=False)
+        tool = self._tool_manager.get_tool(fn.__name__)
+        assert tool is not None
+        tool.parameters = _without_titles(tool.parameters)
         return wrapper
 
     async def call_tool(self, name: str, arguments: dict[str, Any]) -> list[ContentBlock]:

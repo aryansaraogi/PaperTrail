@@ -3,6 +3,7 @@
 Coordinates are PDF points with the origin at the top left of the visible page.
 """
 
+import os
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from itertools import pairwise
@@ -24,6 +25,10 @@ PREVIEW_DPI = 130
 MIN_OCR_PIXELS = 2000
 
 Word = dict[str, Any]
+
+# One thread per page is faster than four for single pages, and the worker already runs
+# documents in parallel.
+os.environ.setdefault("OMP_THREAD_LIMIT", "1")
 
 
 class ParseError(Exception):
@@ -233,4 +238,4 @@ def save_preview(image: Image.Image, path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     preview = image.copy()
     preview.thumbnail((1600, 1600))
-    preview.save(path, "PNG", optimize=True)
+    preview.save(path, "JPEG", quality=82)

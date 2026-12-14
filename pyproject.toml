@@ -52,7 +52,8 @@ extend-exclude = ["web", "runtime", "storage"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM", "RUF", "BLE", "S110", "S112"]
-ignore = ["RUF001", "RUF002", "RUF003"]
+# SIM905 would unroll word lists into hundreds of quoted strings.
+ignore = ["RUF001", "RUF002", "RUF003", "SIM905"]
 
 [tool.ruff.lint.per-file-ignores]
 "migrations/versions/*" = ["E501"]
@@ -74,3 +75,4 @@ ignore_missing_imports = true
 testpaths = ["tests"]
 pythonpath = ["."]
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
