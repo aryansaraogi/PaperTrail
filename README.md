@@ -83,7 +83,34 @@ Agents use Claude Code's default model unless `CLAUDE_MODEL` is set in `.env`. O
 
 ## Results
 
-<!-- RESULTS -->
+From `make eval N=50` on 15 December 2026: 50 synthetic documents (30 invoices in five layouts, 10 receipts, 6 purchase orders, 4 contracts), plus 3 planted duplicates, so 53 files. 12 of them were scans, and 6 had more than one page. The agents ran on `claude-sonnet-5-5`, two documents at a time. The full output, document by document, is in [eval/results/20261215-1332.json](eval/results/20261215-1332.json).
+
+| Metric | Result |
+|---|---|
+| Field-level accuracy, all fields | 96.9% (1,721 of 1,776) |
+| … invoices | 98.7% |
+| … receipts | 100.0% |
+| … purchase orders | 76.3% |
+| … contracts | 100.0% |
+| … digital PDFs | 97.6% |
+| … scans (OCR) | 93.8% |
+| Document type accuracy | 100.0% |
+| Duplicate detection recall (3 planted) | 66.7% |
+| Bad-total detection recall (3 planted) | 100.0% |
+| Fields sent to review | 0.8% |
+| Agent time per document | 65.3 s |
+| Wall-clock time per document (2 in parallel) | 34.9 s |
+| Cost per document (API list price) | $0.067 |
+
+On a Claude Pro plan, the whole run used about 35% of one 5-hour usage window.
+
+Almost all the errors come from three documents:
+
+- **`po-041.pdf` stored nothing** (34 fields). The agent looked for its tools while the docs MCP server was still starting on the busy machine, found none, and stopped. This one document is the whole gap for purchase orders: without it they score 99.1%, and all fields 98.8%. Since this run, the worker gives a stage a second try when it stores nothing and flags nothing. That fix is covered by a test but not yet re-measured.
+- **`invoice-008-scan.png` stored nothing** (18 fields). OCR turned the vendor's name into "a RS". The agent did not guess a name and sent the document to review instead. Its later digital copy then had nothing to be compared with, so it was stored as new: that is the missed duplicate.
+- **A GSTIN misread on `invoice-029-scan.pdf`** (`07…9414I3ZN` became `O7…941413ZN`). The GSTIN check flagged it for review. The vendor is shared, and stored vendor details are never overwritten, so the same wrong GSTIN also counts against a later purchase order from that vendor until someone corrects it.
+
+The remaining error is a single quantity misread on a scan.
 
 ## Using the MCP servers directly
 
@@ -115,6 +142,8 @@ For Claude Code: `claude mcp add papertrail-db -- uv run --directory /path/to/pa
 - **Single user, no login.** The API listens on 127.0.0.1 only and refuses requests from other web origins. Do not expose it to a network.
 - **One document per file.** The intake agent notices when a file holds several documents and says so, but only the first is extracted.
 - **No handwriting.** Tesseract reads printed text. Handwritten amounts end up in review or are missed.
+- **A document held for review is not yet compared with later ones.** If its vendor or number could not be read, a later copy of it is not recognised as a duplicate.
+- **Vendor details are never overwritten automatically.** The first document that names a vendor sets its GSTIN and address. A wrong value there is corrected in review, not by later documents.
 - **Multi-line values.** Addresses and other values that span lines are highlighted by their first line only.
 - **Scheduled reports run only while the API is running.** If the computer sleeps through the scheduled time, the report still runs on waking, within an hour. Runs that fall while the API is stopped are skipped.
 - **Cost figures are API list prices** as reported by Claude Code. On a subscription you pay your plan, not these amounts.

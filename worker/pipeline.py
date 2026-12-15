@@ -80,18 +80,26 @@ class Pipeline:
         finalize(document_id)
 
     def _classify(self, document_id: int, job_id: int | None) -> str | None:
-        output = self._run_agent("intake", document_id, job_id, f"Classify document {document_id}.")
+        prompt = f"Classify document {document_id}."
+        for attempt in (1, 2):
+            output = self._run_agent("intake", document_id, job_id, prompt)
+            with session_scope() as session:
+                document = session.get_one(Document, document_id)
+                if document.doc_type is None:
+                    # The agent answered but skipped the tool. Its answer is just as good.
+                    document.doc_type = output["doc_type"]
+                    document.doc_type_confidence = output["confidence"]
+                    session.flush()
+                    session.refresh(document)
+                confidence = float(document.doc_type_confidence or 0)
+                if document.doc_type != "unknown" and confidence >= MIN_TYPE_CONFIDENCE:
+                    return document.doc_type
+                if attempt == 1:
+                    document.doc_type, document.doc_type_confidence = None, None
+            if attempt == 1:
+                _retrying("intake", document_id, job_id, "The document type was unclear")
         with session_scope() as session:
             document = session.get_one(Document, document_id)
-            if document.doc_type is None:
-                # The agent answered but skipped the tool. Its answer is just as good.
-                document.doc_type = output["doc_type"]
-                document.doc_type_confidence = output["confidence"]
-                session.flush()
-                session.refresh(document)
-            confidence = float(document.doc_type_confidence or 0)
-            if document.doc_type != "unknown" and confidence >= MIN_TYPE_CONFIDENCE:
-                return document.doc_type
             session.add(
                 ReviewItem(
                     document_id=document_id,
@@ -99,7 +107,7 @@ class Pipeline:
                     proposed_value=document.doc_type,
                     details={
                         "message": "Choose what kind of document this is, or dismiss it",
-                        "confidence": confidence,
+                        "confidence": float(document.doc_type_confidence or 0),
                         "notes": output.get("notes", ""),
                     },
                 )
@@ -117,24 +125,30 @@ class Pipeline:
             f"Extract the {kind} in document {document_id}. It has {page_count} page(s). "
             f"The default currency is {get_settings().default_currency}."
         )
-        self._run_agent("extract", document_id, job_id, prompt, doc_type)
-
-        with session_scope() as session:
-            model = RECORD_MODELS[doc_type]
-            stored = session.scalar(
-                select(func.count()).select_from(model).where(model.document_id == document_id)
-            )
-            if not stored and not open_review_count(session, document_id):
-                session.add(
-                    ReviewItem(
-                        document_id=document_id,
-                        reason="validation_failed",
-                        details={
-                            "code": "NOTHING_EXTRACTED",
-                            "message": f"No {kind} was stored for this document",
-                        },
-                    )
+        model = RECORD_MODELS[doc_type]
+        for attempt in (1, 2):
+            self._run_agent("extract", document_id, job_id, prompt, doc_type)
+            with session_scope() as session:
+                stored = session.scalar(
+                    select(func.count()).select_from(model).where(model.document_id == document_id)
                 )
+                if stored or open_review_count(session, document_id):
+                    return
+            if attempt == 1:
+                # Nothing stored and nothing flagged: the agent most likely never got to work,
+                # for instance because an MCP server was still starting on a busy machine.
+                _retrying("extract", document_id, job_id, "Nothing was stored or flagged")
+        with session_scope() as session:
+            session.add(
+                ReviewItem(
+                    document_id=document_id,
+                    reason="validation_failed",
+                    details={
+                        "code": "NOTHING_EXTRACTED",
+                        "message": f"No {kind} was stored for this document",
+                    },
+                )
+            )
 
     def _validate(self, document_id: int, job_id: int | None, doc_type: str) -> None:
         with session_scope() as session:
@@ -241,6 +255,17 @@ class Pipeline:
                 },
             )
         return result
+
+
+def _retrying(stage: str, document_id: int, job_id: int | None, reason: str) -> None:
+    log_issue(
+        "info",
+        "worker",
+        "STAGE_RETRY",
+        f"{stage}: {reason}. Trying once more",
+        document_id=document_id,
+        job_id=job_id,
+    )
 
 
 def clear_results(session: Session, document_id: int) -> None:

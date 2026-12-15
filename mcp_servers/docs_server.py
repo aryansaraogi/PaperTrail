@@ -11,7 +11,6 @@ from core.events import set_document_status
 from core.issues import log_issue
 from core.logging import configure_logging, get_logger
 from core.models import Page
-from core.parsing import ParseError, count_pages, parse_file, save_preview
 from core.types import DocType
 from mcp_servers.common import PaperTrailMCP, ToolFailure, ToolResult, require_document
 
@@ -50,6 +49,10 @@ def parse_document(document_id: DocumentId) -> ToolResult:
 
     Returns one entry per page: page_number, has_text_layer, ocr_used, char_count.
     """
+    # Imported here: the PDF and OCR libraries are slow to load, and every second of server
+    # start-up is a second in which the agent finds no tools.
+    from core.parsing import ParseError, count_pages, parse_file, save_preview
+
     settings = get_settings()
     with session_scope() as session:
         document = require_document(session, document_id)

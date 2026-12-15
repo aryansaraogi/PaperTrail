@@ -114,7 +114,7 @@ def test_unclear_type_stops_for_review(session, make_document, doc_type, confide
     document = make_document()
     runtime = FakeRuntime(intake=classify_as(doc_type, confidence))
     run_next(session, runtime)
-    assert runtime.calls == ["intake"]
+    assert runtime.calls == ["intake", "intake"]  # asked twice before giving up
     assert session.get(Document, document.id).status == "needs_review"
     assert session.scalars(select(ReviewItem.reason)).all() == ["unknown_doc_type"]
 
@@ -144,9 +144,26 @@ def test_reprocessing_replaces_earlier_results(session, make_document):
 def test_nothing_extracted_goes_to_review(session, make_document):
     document = make_document()
     empty = {"records_created": [], "fields_flagged": 0, "notes": "Could not read it"}
-    run_next(session, FakeRuntime(extract=lambda _: empty))
+    runtime = FakeRuntime(extract=lambda _: empty)
+    run_next(session, runtime)
+    assert runtime.calls == ["intake", "extract", "extract"]
     assert session.get(Document, document.id).status == "needs_review"
     assert session.scalars(select(ReviewItem)).one().details["code"] == "NOTHING_EXTRACTED"
+
+
+def test_agent_that_did_nothing_gets_a_second_try(session, make_document):
+    """The evaluation lost a purchase order this way: the docs server was still starting
+    when the agent looked for its tools, so it stored nothing and said so."""
+    document = make_document()
+    idle = {"records_created": [], "fields_flagged": 0, "notes": "Tools not available yet"}
+    runtime = FakeRuntime(
+        extract=[lambda _: idle, extract_invoice()],
+        intake=[classify_as("unknown", 0.3), classify_as("invoice")],
+    )
+    run_next(session, runtime)
+    assert runtime.calls == ["intake", "intake", "extract", "extract"]
+    assert session.get(Document, document.id).status == "stored"
+    assert issue_codes(session) == ["STAGE_RETRY", "STAGE_RETRY"]
 
 
 def test_damaged_file_fails_without_calling_the_agent(session, make_document):

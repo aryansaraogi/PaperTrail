@@ -34,6 +34,7 @@ Choices made while building where `SPEC.md` was ambiguous, or where it had to be
 - **The worker parses a document before the intake agent starts.** A damaged file fails without using tokens, and OCR does not eat into the agent's time limit. The agent's own `parse_document` call then returns at once.
 - **Extraction tools are narrowed by document type**: a receipt run cannot create invoices.
 - **The validation agent explains problems but never closes them**, and has no `mark_document_status`, although §7.3 lists it. The worker derives the final status from the open review items. Otherwise a document could contain text that talks the agent into approving it.
+- **A stage that produced nothing gets one more try**: extraction that stores and flags nothing, or classification that comes back unclear. In the evaluation, an agent found no tools because the docs MCP server was still starting on a busy machine, and gave up. The docs server also loads its PDF libraries only when first needed, to start faster.
 - **A rate limit pauses all agent jobs**, not only the one that hit it, until the waiting time is over.
 - **After a lost login the queue resumes by itself.** The worker asks `claude auth status` every 30 seconds, which makes no model call.
 - **MCP servers are started with the worker's own Python**, not through `uv run`: faster, and independent of PATH.
