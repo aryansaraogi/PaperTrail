@@ -1,15 +1,25 @@
 """Store incoming files and queue them for processing."""
 
 import hashlib
+import shutil
 from dataclasses import dataclass
 
-from sqlalchemy import select
+from sqlalchemy import delete, exists, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from core.config import get_settings
-from core.events import publish
-from core.models import Document, Job
+from core.events import publish_status
+from core.models import (
+    ContractParty,
+    Document,
+    FieldProvenance,
+    Invoice,
+    Job,
+    PurchaseOrder,
+    Receipt,
+    Vendor,
+)
 from core.types import DocSource
 
 # Decided by content, not by file name or the browser's Content-Type.
@@ -86,9 +96,53 @@ def enqueue_document(session: Session, document: Document, doc_type: str | None 
     document.status = "queued"
     document.error = None
     session.flush()
-    publish(
-        session,
-        "document.status",
-        {"document_id": document.id, "status": "queued", "doc_type": document.doc_type},
-    )
+    publish_status(session, document, "queued")
     return job
+
+
+def is_processing(session: Session, document_id: int, *, running_only: bool = False) -> bool:
+    active = ("running",) if running_only else ("pending", "running", "retry_wait")
+    return bool(
+        session.scalar(
+            select(exists().where(Job.document_id == document_id, Job.status.in_(active)))
+        )
+    )
+
+
+def clear_provenance(session: Session, document_id: int) -> None:
+    """Remove a document's provenance, and vendors known only through it. Call this after
+    deleting the document's records."""
+    vendor_ids = select(FieldProvenance.row_id).where(
+        FieldProvenance.table_name == "vendors", FieldProvenance.document_id == document_id
+    )
+    candidates = set(session.scalars(vendor_ids))
+    session.execute(delete(FieldProvenance).where(FieldProvenance.document_id == document_id))
+    if candidates:
+        used = [
+            exists().where(model.vendor_id == Vendor.id)
+            for model in (Invoice, Receipt, PurchaseOrder, ContractParty)
+        ]
+        known_elsewhere = exists().where(
+            FieldProvenance.table_name == "vendors", FieldProvenance.row_id == Vendor.id
+        )
+        session.execute(
+            delete(Vendor)
+            .where(Vendor.id.in_(candidates), ~known_elsewhere, *(~u for u in used))
+            .execution_options(synchronize_session=False)
+        )
+
+
+def delete_document(session: Session, document: Document) -> None:
+    """Delete a document with everything extracted from it. Files: see `remove_files`."""
+    document_id = document.id
+    for model in (Invoice, Receipt, PurchaseOrder):
+        session.execute(delete(model).where(model.document_id == document_id))
+    clear_provenance(session, document_id)
+    session.execute(delete(Document).where(Document.id == document_id))
+    publish_status(session, document, "deleted")
+
+
+def remove_files(document: Document) -> None:
+    settings = get_settings()
+    (settings.storage_dir / document.storage_path).unlink(missing_ok=True)
+    shutil.rmtree(settings.page_images_dir / document.sha256, ignore_errors=True)

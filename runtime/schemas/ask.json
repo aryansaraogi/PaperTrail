@@ -1,0 +1,18 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "sql",
+    "explanation"
+  ],
+  "properties": {
+    "sql": {
+      "type": "string",
+      "description": "The last query that ran successfully"
+    },
+    "explanation": {
+      "type": "string",
+      "description": "The answer in one to three sentences"
+    }
+  }
+}

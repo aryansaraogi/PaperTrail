@@ -91,7 +91,8 @@ def check_select(sql: str) -> str:
     return sql
 
 
-def _plain(value: Any) -> Any:
+def plain(value: Any) -> Any:
+    """JSON-friendly form of a database value, with amounts as numbers."""
     if isinstance(value, Decimal):
         return int(value) if value == value.to_integral_value() else float(value)
     if isinstance(value, datetime | date):
@@ -99,7 +100,7 @@ def _plain(value: Any) -> Any:
     if value is None or isinstance(value, bool | int | float | str):
         return value
     if isinstance(value, list):
-        return [_plain(v) for v in value]
+        return [plain(v) for v in value]
     return str(value)
 
 
@@ -116,7 +117,7 @@ def run_select(sql: str, max_rows: int = MAX_ROWS) -> dict[str, Any]:
             # in one string, whatever the parser above made of it.
             cursor.execute(wrapped, prepare=True)  # type: ignore[call-arg]
             columns = [column[0] for column in cursor.description or ()]
-            rows = [[_plain(value) for value in row] for row in cursor.fetchall()]
+            rows = [[plain(value) for value in row] for row in cursor.fetchall()]
         except psycopg.errors.QueryCanceled as exc:
             raise SqlFailed("The query took longer than 5 seconds and was stopped") from exc
         except psycopg.Error as exc:

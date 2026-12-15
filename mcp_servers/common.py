@@ -10,7 +10,7 @@ from typing import Any
 
 from mcp.server.fastmcp import FastMCP
 from mcp.server.fastmcp.exceptions import ToolError
-from mcp.types import ContentBlock, TextContent
+from mcp.types import ContentBlock, TextContent, Tool
 from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
@@ -23,6 +23,7 @@ ToolFn = Callable[..., ToolResult]
 
 SCOPE_ENV = "PAPERTRAIL_DOCUMENT_ID"
 RUN_ENV = "PAPERTRAIL_RUN_ID"
+TOOLS_ENV = "PAPERTRAIL_TOOLS"
 
 
 class ToolFailure(Exception):
@@ -49,6 +50,11 @@ class ToolFailure(Exception):
 def _env_int(name: str) -> int | None:
     value = os.environ.get(name, "")
     return int(value) if value.isdigit() else None
+
+
+def _allowed_tools() -> set[str]:
+    """Tools of the current stage. Empty means no restriction, as outside the pipeline."""
+    return {name for name in os.environ.get(TOOLS_ENV, "").split(",") if name}
 
 
 def current_run_id() -> int | None:
@@ -121,7 +127,18 @@ class PaperTrailMCP(FastMCP[Any]):
         tool.parameters = _without_titles(tool.parameters)
         return wrapper
 
+    async def list_tools(self) -> list[Tool]:
+        """Only the tools this run may use. Claude Code enforces the same list; offering
+        less also keeps the agent's context small."""
+        allowed = _allowed_tools()
+        return [t for t in await super().list_tools() if not allowed or t.name in allowed]
+
     async def call_tool(self, name: str, arguments: dict[str, Any]) -> list[ContentBlock]:
+        allowed = _allowed_tools()
+        if allowed and name not in allowed:
+            return self._refuse(
+                name, arguments, "error", "TOOL_NOT_ALLOWED", f"{name} is not part of this stage"
+            )
         try:
             result: Any = await super().call_tool(name, arguments)
             return list(result)
@@ -135,9 +152,14 @@ class PaperTrailMCP(FastMCP[Any]):
                 )
             else:
                 code, message = "TOOL_ERROR", str(exc)
-            self._log(name, arguments, "warning", code, message)
-            failure = {"ok": False, "error_code": code, "message": message}
-            return [TextContent(type="text", text=json.dumps(failure))]
+            return self._refuse(name, arguments, "warning", code, message)
+
+    def _refuse(
+        self, tool: str, arguments: dict[str, Any], severity: Severity, code: str, message: str
+    ) -> list[ContentBlock]:
+        self._log(tool, arguments, severity, code, message)
+        failure = {"ok": False, "error_code": code, "message": message}
+        return [TextContent(type="text", text=json.dumps(failure))]
 
     def _log(
         self,

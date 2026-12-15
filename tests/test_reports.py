@@ -1,0 +1,395 @@
+"""Reports and Ask. Every file is opened again with an independent reader."""
+
+import json
+from datetime import date, datetime, timedelta
+from decimal import Decimal
+from pathlib import Path
+
+import pytest
+from docx import Document as WordDocument
+from fastapi.testclient import TestClient
+from openpyxl import load_workbook
+from pypdf import PdfReader
+from sqlalchemy import select
+
+from api.main import app
+from api.routes.ask import get_runtime
+from api.scheduler import cron_trigger, run_schedule
+from core.models import (
+    Contract,
+    ContractParty,
+    Document,
+    FieldProvenance,
+    Invoice,
+    Issue,
+    Job,
+    Report,
+    ReportSchedule,
+    ReviewItem,
+    Vendor,
+)
+from mcp_servers import reports_server as reports
+from mcp_servers.reports_templates import DateRange, Month, period_bounds, vendor_spend
+from worker.main import Worker
+from worker.queue import claim
+from worker.runtime import StageResult
+
+YEAR = {"date_from": "2026-01-01", "date_to": "2026-12-31"}
+REQUESTS = {
+    "invoice_register": YEAR,
+    "vendor_spend": YEAR,
+    "duplicates_and_exceptions": {},
+    "monthly_summary": {"month": "2026-11"},
+    "contracts_expiring": {"within_days": 60},
+}
+EVIL = '=HYPERLINK("http://evil.example","Sharma") <b>& Co</b>'
+
+
+@pytest.fixture
+def client(session) -> TestClient:
+    return TestClient(app, base_url="http://127.0.0.1", raise_server_exceptions=False)
+
+
+@pytest.fixture
+def data(session) -> None:
+    """Three vendors, two currencies, a vendor name that tries to be a formula."""
+    document = Document(
+        original_filename="₹ scan <1>.pdf",
+        storage_path="x",
+        sha256="a" * 64,
+        mime_type="application/pdf",
+        status="needs_review",
+        created_at=datetime(2026, 11, 10),
+    )
+    vendors = [
+        Vendor(name=name, normalized_name=name.lower()) for name in ("Meera Foods", EVIL, "Acme")
+    ]
+    session.add_all([document, *vendors])
+    session.flush()
+    for number, (vendor, currency, total, day) in enumerate(
+        [
+            (0, "INR", "1000.00", 1),
+            (0, "INR", "3000.50", 20),
+            (1, "INR", "500.00", 5),
+            (2, "USD", "99.99", 7),
+        ],
+        start=1,
+    ):
+        session.add(
+            Invoice(
+                document_id=document.id,
+                vendor_id=vendors[vendor].id,
+                invoice_number=f"INV-{number}",
+                invoice_date=date(2026, 11, day),
+                currency=currency,
+                subtotal=Decimal(total),
+                total_amount=Decimal(total),
+            )
+        )
+    contract = Contract(
+        document_id=document.id,
+        title="Cleaning services",
+        effective_date=date(2025, 1, 1),
+        end_date=date.today() + timedelta(days=30),
+        contract_value=Decimal("12000"),
+        currency="INR",
+    )
+    session.add(contract)
+    session.flush()
+    session.add_all(
+        [
+            ContractParty(contract_id=contract.id, party_name="Acme", role="vendor"),
+            ContractParty(contract_id=contract.id, party_name="Meera Foods", role="client"),
+            ReviewItem(
+                document_id=document.id,
+                table_name="invoices",
+                row_id=1,
+                column_name="total_amount",
+                reason="validation_failed",
+                proposed_value="=1+1",
+                details={"message": "Does not add up\x0b"},
+            ),
+            *(
+                FieldProvenance(
+                    document_id=document.id,
+                    table_name="invoices",
+                    row_id=1,
+                    column_name=column,
+                    confidence=1,
+                )
+                for column in ("total_amount", "subtotal", "currency", "invoice_number")
+            ),
+        ]
+    )
+    session.commit()
+
+
+def generate(template: str, kind: str, params: dict) -> Path:
+    result = reports.generate_report(template, kind, params)
+    assert result["ok"], result
+    return Path(result["path"])
+
+
+def docx_text(path: Path) -> str:
+    document = WordDocument(str(path))
+    cells = [c.text for t in document.tables for row in t.rows for c in row.cells]
+    footer = [p.text for p in document.sections[0].footer.paragraphs]
+    return "\n".join([p.text for p in document.paragraphs] + cells + footer)
+
+
+def pdf_text(path: Path) -> str:
+    return "\n".join(page.extract_text() for page in PdfReader(path).pages)
+
+
+@pytest.mark.parametrize("empty", [False, True])
+@pytest.mark.parametrize("template", REQUESTS)
+def test_every_template_in_every_kind(session, request, template, empty):
+    if not empty:
+        request.getfixturevalue("data")
+    definition = reports.TEMPLATES[template]
+    for kind in definition.kinds:
+        path = generate(template, kind, REQUESTS[template])
+        if kind == "xlsx":
+            sheet = load_workbook(path).worksheets[-1]
+            assert sheet["A1"].value == definition.title
+            assert any(c.value == "Generated by PaperTrail" for c in sheet["A"])
+            continue
+        text = docx_text(path) if kind == "docx" else pdf_text(path)
+        assert definition.title in text
+        assert "Generated by PaperTrail" in text
+        assert "Generated " in text
+
+
+def test_register_totals_are_formulas_per_currency(data):
+    sheet = load_workbook(generate("invoice_register", "xlsx", YEAR)).active
+    header = [c.value for c in sheet[5]]
+    assert header[0] == "Vendor" and header[8] == "Total"
+    assert sheet.freeze_panes == "A6"
+    assert sheet.auto_filter.ref == "A5:I9"
+    totals = {
+        sheet.cell(r, 1).value: sheet.cell(r, 9).value
+        for r in range(10, sheet.max_row + 1)
+        if str(sheet.cell(r, 1).value).startswith("Total")
+    }
+    assert totals == {
+        "Total INR": '=SUMIFS(I6:I9,F6:F9,"INR")',
+        "Total USD": '=SUMIFS(I6:I9,F6:F9,"USD")',
+    }
+    assert "4,500.50" in pdf_text(generate("invoice_register", "pdf", YEAR))
+
+
+def test_document_text_never_becomes_a_formula_or_markup(data):
+    sheet = load_workbook(generate("vendor_spend", "xlsx", YEAR)).worksheets[-1]
+    cell = next(c for c in sheet["A"] if str(c.value).startswith("=HYPER"))
+    assert cell.data_type == "s" and cell.value == EVIL
+    assert EVIL in docx_text(generate("vendor_spend", "docx", YEAR))
+    assert "<b>& Co</b>" in pdf_text(generate("vendor_spend", "pdf", YEAR)).replace("\n", " ")
+
+
+def test_vendor_spend_keeps_currencies_apart(data):
+    content = vendor_spend(DateRange(**YEAR))
+    assert next((r[0], r[1], r[3]) for r in content.tables[0].rows) == (
+        "Meera Foods",
+        "INR",
+        Decimal("4000.50"),
+    )
+    assert "INR 4,500.50 + USD 99.99 across 4 invoices from 3 vendors" in content.summary[0]
+    assert "89% of the INR spend" in content.summary[0]
+    chart = load_workbook(generate("vendor_spend", "xlsx", YEAR)).worksheets[-1]._charts
+    assert len(chart) == 1
+
+
+def test_monthly_summary_numbers(data):
+    path = generate("monthly_summary", "pdf", {"month": "2026-11"})
+    text = pdf_text(path)
+    assert len(PdfReader(path).pages) <= 2
+    assert "November 2026" in text
+    assert "25.0%" in text  # one of four fields went to review
+    assert "INR 4,500.50 + USD 99.99" in text
+
+
+def test_exceptions_and_contracts_contents(data):
+    text = docx_text(generate("duplicates_and_exceptions", "docx", {}))
+    assert "₹ scan <1>.pdf" in text and "Does not add up" in text
+    text = docx_text(generate("contracts_expiring", "docx", {"within_days": 60}))
+    assert "Acme, Meera Foods" in text and "30" in text
+    assert "Cleaning" not in docx_text(generate("contracts_expiring", "docx", {"within_days": 7}))
+
+
+@pytest.mark.parametrize(
+    ("template", "kind", "params", "code"),
+    [
+        ("invoice_register", "pdf", {}, "INVALID_INPUT"),
+        (
+            "invoice_register",
+            "pdf",
+            {"date_from": "2026-02-01", "date_to": "2026-01-01"},
+            "INVALID_INPUT",
+        ),
+        ("monthly_summary", "pdf", {"month": "2026-13"}, "INVALID_INPUT"),
+        ("monthly_summary", "xlsx", {"month": "2026-11"}, "UNSUPPORTED_KIND"),
+        ("contracts_expiring", "pdf", {"within_days": 0}, "INVALID_INPUT"),
+        ("duplicates_and_exceptions", "pdf", {"x": 1}, "INVALID_INPUT"),
+    ],
+)
+def test_bad_requests_store_nothing(session, template, kind, params, code):
+    assert reports.generate_report(template, kind, params)["error_code"] == code
+    assert session.scalars(select(Report)).all() == []
+
+
+def test_custom_table_report(session):
+    sql = "SELECT n AS invoice_count, n * 1.5 AS total_spend FROM generate_series(1, 3) n"
+    result = reports.generate_custom_table_report("Spend: [test]", sql, "xlsx")
+    sheet = load_workbook(result["path"]).active
+    assert [c.value for c in sheet[5]] == ["Invoice count", "Total spend"]
+    assert [c.value for c in sheet[6]] == [1, 1.5]
+    assert sheet["B6"].number_format == "#,##0.00"
+    rejected = reports.generate_custom_table_report("x", "DELETE FROM invoices", "xlsx")
+    assert rejected["error_code"] == "SQL_REJECTED"
+
+
+def test_templates_are_listed_with_params():
+    listed = {t["name"]: t for t in reports.list_report_templates()["templates"]}
+    assert set(listed) == set(REQUESTS)
+    assert set(listed["invoice_register"]["params"]) == {"date_from", "date_to", "period"}
+
+
+@pytest.mark.parametrize(
+    ("period", "today", "expected"),
+    [
+        ("last_month", date(2026, 3, 31), (date(2026, 2, 1), date(2026, 2, 28))),
+        ("last_month", date(2026, 1, 1), (date(2025, 12, 1), date(2025, 12, 31))),
+        ("this_quarter", date(2026, 12, 15), (date(2026, 10, 1), date(2026, 12, 31))),
+        ("this_month", date(2028, 2, 29), (date(2028, 2, 1), date(2028, 2, 29))),
+        ("last_7_days", date(2026, 3, 1), (date(2026, 2, 23), date(2026, 3, 1))),
+    ],
+)
+def test_relative_periods(period, today, expected):
+    assert period_bounds(period, today) == expected
+
+
+def test_month_bounds():
+    assert Month(month="2028-02").bounds() == (date(2028, 2, 1), date(2028, 2, 29))
+
+
+# --- API and schedules ------------------------------------------------------------------
+
+
+def run_report_jobs(session) -> None:
+    while job := claim(session, ["generate_report"]):
+        session.commit()
+        Worker(None).handle(job)
+    session.expire_all()
+
+
+def test_report_through_the_api_and_worker(client, session, data):
+    bad = client.post("/api/reports", json={"template": "vendor_spend", "kind": "pdf"})
+    assert bad.status_code == 422 and "period" in bad.json()["detail"]
+    created = client.post(
+        "/api/reports", json={"template": "vendor_spend", "kind": "pdf", "params": YEAR}
+    ).json()
+    assert created["status"] == "pending"
+    assert client.get(f"/api/reports/{created['id']}/download").status_code == 404
+    run_report_jobs(session)
+    listed = client.get("/api/reports").json()["items"][0]
+    assert (listed["status"], listed["title"]) == ("ready", "Vendor spend")
+    download = client.get(f"/api/reports/{created['id']}/download")
+    assert download.content.startswith(b"%PDF")
+    assert "vendor-spend" in download.headers["content-disposition"]
+
+
+def test_failed_report_is_settled_and_logged(client, session):
+    created = client.post(
+        "/api/ask/export", json={"title": "T", "sql": "SELECT nope FROM invoices", "kind": "xlsx"}
+    ).json()
+    run_report_jobs(session)
+    report = client.get(f"/api/reports/{created['report_id']}").json()
+    assert report["status"] == "failed" and "nope" in report["error"]
+    assert session.scalars(select(Issue.code)).all() == ["SQL_ERROR"]
+    assert session.scalars(select(Job.status)).all() == ["done"]
+
+
+def test_schedules(client, session):
+    body = {
+        "template": "monthly_summary",
+        "kind": "pdf",
+        "params": {"month": "last_month"},
+        "cron": "0 8 1 * *",
+    }
+    assert client.post("/api/report-schedules", json=body | {"cron": "soon"}).status_code == 422
+    assert client.post("/api/report-schedules", json=body | {"params": {}}).status_code == 422
+    schedule = client.post("/api/report-schedules", json=body).json()
+    session.commit()
+    run_schedule(schedule["id"])
+    session.expire_all()
+    assert session.scalars(select(Report.template)).all() == ["monthly_summary"]
+    assert session.get(ReportSchedule, schedule["id"]).last_run_at is not None
+
+    url = f"/api/report-schedules/{schedule['id']}"
+    assert client.patch(url, json={"enabled": False}).json()["enabled"] is False
+    run_schedule(schedule["id"])
+    assert len(session.scalars(select(Report)).all()) == 1
+    assert client.delete(url).status_code == 204
+    assert client.get("/api/report-schedules").json() == []
+
+
+@pytest.mark.parametrize("expression", ["0 8 * * 1", "0 8 * * mon"])
+def test_weekday_numbers_mean_what_cron_means(expression):
+    monday = cron_trigger(expression).get_next_fire_time(None, datetime(2026, 12, 15).astimezone())
+    assert monday.strftime("%A") == "Monday"
+
+
+def test_cron_steps_are_left_alone():
+    assert "*/2" in str(cron_trigger("0 8 * * */2"))
+
+
+# --- ask --------------------------------------------------------------------------------
+
+
+class ScriptedAsk:
+    name = "fake"
+
+    def __init__(self, result: StageResult) -> None:
+        self.result = result
+
+    def run_stage(self, stage, prompt, schema_path, allowed_tools, timeout_s, env) -> StageResult:
+        assert stage == "ask"
+        assert allowed_tools == [
+            "mcp__papertrail-db__get_schema",
+            "mcp__papertrail-db__query_database",
+        ]
+        assert json.loads(schema_path.read_text())["required"] == ["sql", "explanation"]
+        return self.result
+
+
+@pytest.fixture
+def ask(client):
+    def post(result: StageResult):
+        app.dependency_overrides[get_runtime] = lambda: ScriptedAsk(result)
+        return client.post("/api/ask", json={"question": "How many?"})
+
+    yield post
+    app.dependency_overrides.clear()
+
+
+def test_ask_returns_rows_from_the_database(ask):
+    output = {"sql": "SELECT 42 AS answer", "explanation": "There are 42."}
+    body = ask(StageResult(output=output)).json()
+    assert (body["columns"], body["rows"]) == (["answer"], [[42]])
+    assert body["explanation"] == "There are 42."
+
+
+def test_ask_never_runs_unsafe_sql(ask, session):
+    output = {"sql": "DELETE FROM invoices", "explanation": "Done."}
+    assert ask(StageResult(output=output)).status_code == 502
+    assert session.scalars(select(Issue.code)).all() == ["SQL_REJECTED"]
+
+
+@pytest.mark.parametrize(
+    ("code", "status"), [("RATE_LIMITED", 429), ("CLAUDE_AUTH", 503), ("CLAUDE_TIMEOUT", 504)]
+)
+def test_ask_failures_are_explained(ask, session, code, status):
+    response = ask(StageResult(error_code=code, error_message="internal text"))
+    assert response.status_code == status
+    assert "internal text" not in response.json()["detail"]
+    assert session.scalars(select(Issue.code)).all() == [code]

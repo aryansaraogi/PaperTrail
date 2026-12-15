@@ -4,11 +4,15 @@ import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, RouterProvider } from 'react-router-dom';
 import { Layout } from './components/Layout';
 import './index.css';
+import { installErrorReporting } from './lib/reportError';
+import { ToastProvider } from './lib/toasts';
 import { Ask } from './pages/Ask';
 import { Data } from './pages/Data';
 import { Inbox } from './pages/Inbox';
 import { Reports } from './pages/Reports';
 import { Review } from './pages/Review';
+
+installErrorReporting();
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1 } } });
 
@@ -28,7 +32,9 @@ const router = createBrowserRouter([
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
+      <ToastProvider>
+        <RouterProvider router={router} />
+      </ToastProvider>
     </QueryClientProvider>
   </StrictMode>,
 );

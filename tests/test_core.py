@@ -58,7 +58,7 @@ def test_relative_paths_resolve_against_the_repo():
 
 
 def test_health_reports_a_missing_worker(committed_db):
-    with TestClient(app) as client:
+    with TestClient(app, base_url="http://127.0.0.1") as client:
         body = client.get("/api/health").json()
     assert body["ok"] is True
     assert body["worker"] == {"ok": False, "last_seen": None}

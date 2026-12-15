@@ -1,0 +1,61 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "doc_type",
+    "confidence",
+    "notes"
+  ],
+  "properties": {
+    "doc_type": {
+      "type": "string",
+      "enum": [
+        "invoice",
+        "receipt",
+        "purchase_order",
+        "contract",
+        "unknown"
+      ]
+    },
+    "confidence": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "page_ranges": {
+      "type": "array",
+      "description": "Only if the file holds several documents",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "doc_type",
+          "first_page",
+          "last_page"
+        ],
+        "properties": {
+          "doc_type": {
+            "type": "string",
+            "enum": [
+              "invoice",
+              "receipt",
+              "purchase_order",
+              "contract",
+              "unknown"
+            ]
+          },
+          "first_page": {
+            "type": "integer"
+          },
+          "last_page": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "notes": {
+      "type": "string",
+      "description": "Anything a person should know; may be empty"
+    }
+  }
+}

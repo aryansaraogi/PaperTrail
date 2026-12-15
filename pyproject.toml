@@ -64,7 +64,7 @@ extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "fastapi.File"]
 [tool.mypy]
 python_version = "3.12"
 strict = true
-files = ["core", "mcp_servers"]
+files = ["core", "mcp_servers", "worker", "api"]
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]

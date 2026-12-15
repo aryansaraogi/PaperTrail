@@ -1,0 +1,38 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "records_created",
+    "fields_flagged",
+    "notes"
+  ],
+  "properties": {
+    "records_created": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "table",
+          "row_id"
+        ],
+        "properties": {
+          "table": {
+            "type": "string"
+          },
+          "row_id": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "fields_flagged": {
+      "type": "integer",
+      "description": "How many fields went to review"
+    },
+    "notes": {
+      "type": "string",
+      "description": "Anything unusual; may be empty"
+    }
+  }
+}

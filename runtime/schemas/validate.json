@@ -1,0 +1,56 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "confirmed",
+    "flagged",
+    "final_status"
+  ],
+  "properties": {
+    "confirmed": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "review_id",
+          "explanation"
+        ],
+        "properties": {
+          "review_id": {
+            "type": "integer"
+          },
+          "explanation": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "flagged": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "review_id",
+          "explanation"
+        ],
+        "properties": {
+          "review_id": {
+            "type": "integer"
+          },
+          "explanation": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "final_status": {
+      "type": "string",
+      "enum": [
+        "stored",
+        "needs_review"
+      ]
+    }
+  }
+}

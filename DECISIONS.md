@@ -18,4 +18,51 @@ Choices made while building where `SPEC.md` was ambiguous, or where it had to be
 - **`field_provenance.source`** (`agent` / `human`) added; the review API (§9.1) needs it.
 - **`field_provenance.extraction_run_id` is nullable**, because the MCP servers can also be used directly from Claude Desktop, outside a pipeline run.
 - **`jobs.rate_limit_hits`** added. Rate limits back off on their own schedule without using up attempts.
-- **Deleting a document keeps its vendors.** Vendors are shared between documents.
+- **Deleting or reprocessing a document keeps vendors that anything else refers to** and removes those known only through that document.
+
+## MCP servers
+
+- **Servers enforce scope, not just the prompt.** Each run passes its document ID and tool list to the servers. Tools refuse any other document (`OUT_OF_SCOPE`) and any other tool (`TOOL_NOT_ALLOWED`). Documents are untrusted: text planted in one must not be able to change another.
+- **A quote must contain its value.** Beyond §8.3, a field also goes to review when the quoted text is on the page but does not contain the number, date or identifier that was extracted. Sums of two or three quoted numbers pass, because `tax_amount` is often CGST + SGST.
+- **Fuzzy quote matching never accepts a different digit.** One wrong digit in a long quote still scores above 90.
+- **`query_database` allows functions by list** instead of blocking known bad ones, and only over the readable tables.
+- **`get_record` uses the read/write role**, because it returns provenance, which the reader role cannot see. Its query is fixed, by primary key.
+
+## Pipeline
+
+- **The worker parses a document before the intake agent starts.** A damaged file fails without using tokens, and OCR does not eat into the agent's time limit. The agent's own `parse_document` call then returns at once.
+- **Extraction tools are narrowed by document type**: a receipt run cannot create invoices.
+- **The validation agent explains problems but never closes them**, and has no `mark_document_status`, although §7.3 lists it. The worker derives the final status from the open review items. Otherwise a document could contain text that talks the agent into approving it.
+- **A rate limit pauses all agent jobs**, not only the one that hit it, until the waiting time is over.
+- **After a lost login the queue resumes by itself.** The worker asks `claude auth status` every 30 seconds, which makes no model call.
+- **MCP servers are started with the worker's own Python**, not through `uv run`: faster, and independent of PATH.
+- **Processed inbox files move to `inbox/processed/`**, unusable ones to `inbox/rejected/`.
+- **Receipts count as duplicates only on the same day.** They have no number, and buying the same thing on consecutive days is normal.
+
+## API and UI
+
+- **Review decisions by item type.** Approve keeps the value or record. Correct stores a person's value with confidence 1.0 and `source = human`, keeping the quote and box. Reject clears an optional value; a required one has to be corrected instead. Rejecting a possible duplicate discards that record with its lines. For an unclear document type, "correct" picks the type and processes the file again.
+- **A failed check can be fixed through any value it compares.** For `6 × 500 ≠ 2,500` the wrong value may be the quantity, not the amount the item points at. If the check still fails after a correction, the item stays open with the new message.
+- **Corrections re-run the checks**, and failed-check items that now pass close by themselves.
+- **No CSRF tokens; an Origin check instead.** Writes from another site's page are refused, and Host must be `localhost` or `127.0.0.1`, which stops DNS rebinding.
+- **Uploaded files are served with `Content-Security-Policy: sandbox`** and `nosniff`, so an uploaded file can never act as a page of the app.
+- **Page previews are JPEG.** PNG with noisy scans was 3 seconds per page on this machine; JPEG is instant.
+- **Cells the agent was unsure about** (below the review threshold, or quote not found) get an amber underline in the Data grid until a person corrects them.
+
+## Reports and Ask
+
+- **Report SQL runs on the read/write role in a `READ ONLY` transaction**, not as `papertrail_reader`. The exceptions and monthly reports need the review queue and provenance, which the reader role must not see. The SQL is fixed in code, never written by a model.
+- **Date ranges accept a relative `period`** (`last_month`, `this_quarter` and so on). A schedule with fixed dates would produce the same report forever.
+- **Amounts in different currencies are never added up.** Reports total per currency; Excel uses one `SUMIFS` row per currency.
+- **Text from documents never becomes markup or formulas**: Excel cells are typed as text, PDF text is escaped, CSV cells starting with `= + - @` get an apostrophe.
+- **PDF reports use Arial or DejaVu Sans when available.** The built-in PDF fonts have no rupee sign.
+- **The monthly summary is Word or PDF only**, as SPEC §9.3 describes it.
+- **Cron weekday numbers mean what standard cron means** (0 = Sunday). APScheduler counts from Monday, so numbers are translated to names first.
+- **Ask shows rows from the database, not from the model.** The agent returns only its final SQL, which is checked and run again.
+
+## Evaluation
+
+- **At least 3 duplicates and 3 bad totals**, even for small runs. At N = 50, SPEC's 2.5% would be one of each, and a recall of 0% or 100% says little.
+- **Duplicates differ from their original as files** (another layout, or a scan), so the SHA-256 check at upload does not catch them and the content checks have to.
+- **Duplicate documents are not scored for fields**: correctly handled, nothing new is stored for them.
+- **Agents in the evaluation use Sonnet by default** (`--model`). Claude Code's default model on the plan used here costs several times more per document.

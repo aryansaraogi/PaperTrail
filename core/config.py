@@ -1,6 +1,7 @@
 """Application settings, read from the environment and then `.env`."""
 
 import os
+import re
 import shutil
 from functools import lru_cache
 from pathlib import Path
@@ -60,6 +61,25 @@ class Settings(BaseSettings):
     def ensure_dirs(self) -> None:
         for path in (self.originals_dir, self.page_images_dir, self.reports_dir, self.inbox_dir):
             path.mkdir(parents=True, exist_ok=True)
+
+    def resolve_claude(self) -> str | None:
+        """Path to the Claude Code CLI, or None if it is not installed."""
+        found = shutil.which(self.claude_bin)
+        if found and found.lower().endswith((".cmd", ".bat", ".ps1")):
+            # npm's Windows shim runs through cmd.exe, which mangles JSON arguments.
+            native = Path(found).parent / "node_modules/@anthropic-ai/claude-code/bin/claude.exe"
+            found = str(native) if native.exists() else None
+        if found or self.claude_bin != "claude":
+            return found
+        # The VS Code extension bundles the same CLI. Take the newest installed version.
+        versions = [
+            (tuple(int(n) for n in re.findall(r"\d+", path.parents[2].name)[:3]), str(path))
+            for path in (Path.home() / ".vscode" / "extensions").glob(
+                "anthropic.claude-code-*/resources/native-binary/claude*"
+            )
+            if path.name in ("claude", "claude.exe")
+        ]
+        return max(versions)[1] if versions else None
 
     def resolve_tesseract(self) -> str | None:
         """Path to the tesseract binary, or None if it is not installed."""

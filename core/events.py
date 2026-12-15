@@ -25,8 +25,18 @@ def set_document_status(
     document.status = status
     document.error = error
     session.flush()
+    publish_status(session, document, status)
+
+
+def publish_status(session: Session, document: Document, status: str) -> None:
     publish(
         session,
         "document.status",
-        {"document_id": document.id, "status": status, "doc_type": document.doc_type},
+        {
+            "document_id": document.id,
+            "status": status,
+            "doc_type": document.doc_type,
+            # NOTIFY payloads are limited to 8000 bytes.
+            "filename": document.original_filename[:200],
+        },
     )

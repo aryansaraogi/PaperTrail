@@ -30,6 +30,7 @@ from core.models import (
     ReviewItem,
     Vendor,
 )
+from core.review import open_review_count
 from core.schemas import (
     ContractFields,
     FieldSet,
@@ -274,9 +275,18 @@ def upsert_vendor(document_id: DocumentId, fields: VendorFields) -> ToolResult:
         if created:
             written = set(values)
         else:
-            written = {c for c, v in values.items() if v and getattr(vendor, c) is None}
-            for column in written:
+            missing = {c for c in values if getattr(vendor, c) is None}
+            for column in missing:
                 setattr(vendor, column, values[column])
+            # Reprocessing a document clears its provenance but keeps the vendor. Record the
+            # evidence again for values that match and have none.
+            evidenced = session.scalars(
+                select(FieldProvenance.column_name).where(
+                    FieldProvenance.table_name == "vendors", FieldProvenance.row_id == vendor.id
+                )
+            ).all()
+            same = {c for c, v in values.items() if getattr(vendor, c) == v}
+            written = missing | (same - set(evidenced))
             if values["name"] not in (vendor.name, *vendor.aliases):
                 vendor.aliases = [*vendor.aliases, values["name"]]
         flagged = _record(
@@ -499,17 +509,6 @@ def mark_document_status(
             )
         set_document_status(session, document, status, None if status == "stored" else note)
         return {"document_id": document_id, "status": status}
-
-
-def open_review_count(session: Session, document_id: int) -> int:
-    return (
-        session.scalar(
-            select(func.count())
-            .select_from(ReviewItem)
-            .where(ReviewItem.document_id == document_id, ReviewItem.status == "open")
-        )
-        or 0
-    )
 
 
 # --- reads ------------------------------------------------------------------------------
