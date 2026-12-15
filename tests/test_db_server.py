@@ -388,3 +388,17 @@ def test_near_duplicates(session, document, make_document, number, day, total, d
     )
     assert db.create_invoice(other.id, vendor_id, fields)["ok"]
     assert ("POSSIBLE_DUPLICATE" in failures(session, other)) is duplicate
+
+
+def test_unreadable_date_still_stores_the_invoice(session, document):
+    fields = {k: v for k, v in INVOICE.items() if k not in ("invoice_date", "due_date")}
+    result = add_invoice(document, add_vendor(document), **{})  # baseline works
+    assert result["ok"]
+    other = InvoiceFields.model_validate(
+        fields | {"invoice_number": f("ST/2026/0042", "ST/2026/0042")}
+    )
+    session.execute(Invoice.__table__.delete())
+    stored = db.create_invoice(document.id, result and add_vendor(document), other)
+    assert stored["ok"], stored
+    assert session.get(Invoice, stored["row_id"]).invoice_date is None
+    assert "MISSING_VALUE" in failures(session, document)

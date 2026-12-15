@@ -270,7 +270,7 @@ class Invoice(Mutable, Base):
     document_id: Mapped[int] = document_fk()
     vendor_id: Mapped[int] = mapped_column(ForeignKey("vendors.id"), index=True)
     invoice_number: Mapped[str]
-    invoice_date: Mapped[date] = mapped_column(index=True)
+    invoice_date: Mapped[date | None] = mapped_column(index=True)
     due_date: Mapped[date | None]
     currency: Mapped[str] = mapped_column(CHAR(3), server_default="INR")
     subtotal: Mapped[Decimal | None] = mapped_column(Money)
@@ -303,7 +303,7 @@ class Receipt(Mutable, Base):
 
     document_id: Mapped[int] = document_fk()
     vendor_id: Mapped[int] = mapped_column(ForeignKey("vendors.id"), index=True)
-    receipt_date: Mapped[date]
+    receipt_date: Mapped[date | None]
     currency: Mapped[str] = mapped_column(CHAR(3), server_default="INR")
     total_amount: Mapped[Decimal] = mapped_column(Money)
     payment_method: Mapped[str | None]
@@ -316,7 +316,7 @@ class PurchaseOrder(Mutable, Base):
     document_id: Mapped[int] = document_fk()
     vendor_id: Mapped[int] = mapped_column(ForeignKey("vendors.id"), index=True)
     po_number: Mapped[str]
-    po_date: Mapped[date]
+    po_date: Mapped[date | None]
     currency: Mapped[str] = mapped_column(CHAR(3), server_default="INR")
     total_amount: Mapped[Decimal] = mapped_column(Money)
 
@@ -335,7 +335,7 @@ class Contract(Mutable, Base):
 
     document_id: Mapped[int] = document_fk()
     title: Mapped[str]
-    effective_date: Mapped[date]
+    effective_date: Mapped[date | None]
     end_date: Mapped[date | None] = mapped_column(index=True)
     renewal_terms: Mapped[str | None]
     contract_value: Mapped[Decimal | None] = mapped_column(Money)

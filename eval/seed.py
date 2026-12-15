@@ -18,7 +18,8 @@ def main() -> None:
     inbox = get_settings().inbox_dir
     inbox.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as folder:
-        docs = generate(20, Path(folder), DEMO_SEED)
+        # 19 documents and one duplicate. One of them has totals that do not add up.
+        docs = generate(19, Path(folder), DEMO_SEED, special=1)
         for doc in docs:
             shutil.copy(Path(folder) / doc.file, inbox / doc.file)
     print(f"Copied {len(docs)} demo documents to {inbox}. The worker processes them from there.")

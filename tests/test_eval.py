@@ -86,3 +86,13 @@ def test_mix_and_number_format():
     ]
     assert rupees(Decimal("125000.5")) == "1,25,000.50"
     assert rupees(Decimal("999")) == "999.00"
+
+
+def test_planted_errors_exceed_the_tolerance(tmp_path):
+    from core.validation import close_enough
+
+    for item in generate(40, tmp_path, seed=5):
+        if item.bad_totals:
+            invoice = item.truth["invoice"]
+            computed = Decimal(invoice["subtotal"]) + Decimal(invoice["tax_amount"])
+            assert not close_enough(computed, Decimal(invoice["total_amount"]))

@@ -14,6 +14,7 @@ Choices made while building where `SPEC.md` was ambiguous, or where it had to be
 
 ## Schema
 
+- **Document dates are nullable** (`invoice_date`, `receipt_date`, `po_date`, `effective_date`; migration 0003). When OCR makes a date unreadable, the record is still stored, and a `MISSING_VALUE` check asks a person for the date. Before, the whole record was dropped, and the duplicate check with it. The first evaluation pilot found this.
 - **`invoices.subtotal` and `tax_amount` are nullable.** Some invoices print only a total, and a required column would push the agent to invent a number.
 - **`field_provenance.source`** (`agent` / `human`) added; the review API (§9.1) needs it.
 - **`field_provenance.extraction_run_id` is nullable**, because the MCP servers can also be used directly from Claude Desktop, outside a pipeline run.
@@ -23,7 +24,7 @@ Choices made while building where `SPEC.md` was ambiguous, or where it had to be
 ## MCP servers
 
 - **Servers enforce scope, not just the prompt.** Each run passes its document ID and tool list to the servers. Tools refuse any other document (`OUT_OF_SCOPE`) and any other tool (`TOOL_NOT_ALLOWED`). Documents are untrusted: text planted in one must not be able to change another.
-- **A quote must contain its value.** Beyond §8.3, a field also goes to review when the quoted text is on the page but does not contain the number, date or identifier that was extracted. Sums of two or three quoted numbers pass, because `tax_amount` is often CGST + SGST.
+- **A quote must contain its value.** Beyond §8.3, a field also goes to review when the quoted text is on the page but does not contain the number, date or identifier that was extracted. Sums of two or three quoted numbers pass, because `tax_amount` is often CGST + SGST. So does twice a quoted number when the quote names CGST or SGST, which are equal by law.
 - **Fuzzy quote matching never accepts a different digit.** One wrong digit in a long quote still scores above 90.
 - **`query_database` allows functions by list** instead of blocking known bad ones, and only over the readable tables.
 - **`get_record` uses the read/write role**, because it returns provenance, which the reader role cannot see. Its query is fixed, by primary key.
@@ -63,6 +64,7 @@ Choices made while building where `SPEC.md` was ambiguous, or where it had to be
 ## Evaluation
 
 - **At least 3 duplicates and 3 bad totals**, even for small runs. At N = 50, SPEC's 2.5% would be one of each, and a recall of 0% or 100% says little.
+- **Planted bad totals are 2–6% off.** §8.2 tolerates 1.00 or 0.5% of the total, whichever is larger. The pilot planted errors of 0.3%, which by that rule add up.
 - **Duplicates differ from their original as files** (another layout, or a scan), so the SHA-256 check at upload does not catch them and the content checks have to.
 - **Duplicate documents are not scored for fields**: correctly handled, nothing new is stored for them.
 - **Agents in the evaluation use Sonnet by default** (`--model`). Claude Code's default model on the plan used here costs several times more per document.

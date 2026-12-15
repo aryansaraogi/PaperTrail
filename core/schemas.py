@@ -136,7 +136,7 @@ class VendorFields(FieldSet):
 
 class InvoiceFields(FieldSet):
     invoice_number: TextField
-    invoice_date: DateField
+    invoice_date: DateField | None = None
     due_date: DateField | None = None
     currency: CurrencyField | None = None
     subtotal: MoneyField | None = None
@@ -155,7 +155,7 @@ class LineItemFields(FieldSet):
 
 
 class ReceiptFields(FieldSet):
-    receipt_date: DateField
+    receipt_date: DateField | None = None
     currency: CurrencyField | None = None
     total_amount: MoneyField
     payment_method: TextField | None = None
@@ -163,14 +163,14 @@ class ReceiptFields(FieldSet):
 
 class PurchaseOrderFields(FieldSet):
     po_number: TextField
-    po_date: DateField
+    po_date: DateField | None = None
     currency: CurrencyField | None = None
     total_amount: MoneyField
 
 
 class ContractFields(FieldSet):
     title: TextField
-    effective_date: DateField
+    effective_date: DateField | None = None
     end_date: DateField | None = None
     renewal_terms: TextField | None = None
     contract_value: MoneyField | None = None

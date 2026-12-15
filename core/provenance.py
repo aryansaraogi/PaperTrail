@@ -68,8 +68,8 @@ def match_quote(words: Sequence[Word], quote: str, near: BBox | None = None) -> 
     while start != -1:
         end = start + len(needle)
         first, last = index.owner[start], index.owner[end - 1]
-        at_start = start == 0 or index.owner[start - 1] != first
-        at_end = end == len(index.text) or index.owner[end] != last
+        at_start = start == 0 or index.owner[start - 1] != first or _edge(index.text[start - 1])
+        at_end = end == len(index.text) or index.owner[end] != last or _edge(index.text[end])
         (whole if at_start and at_end else partial).append((first, last))
         start = index.text.find(needle, start + 1)
 
@@ -87,6 +87,13 @@ def match_quote(words: Sequence[Word], quote: str, near: BBox | None = None) -> 
         return boxes[0]
     middle = (near["y0"] + near["y1"]) / 2
     return min(boxes, key=lambda b: abs((b["y0"] + b["y1"]) / 2 - middle))
+
+
+def _edge(char: str) -> bool:
+    """Whether a character next to a match ends a word. Brackets and quotes do: "(Rs.)"
+    contains "Rs.". Separators inside numbers and codes do not: "1,250.00" does not
+    contain "250" or "00"."""
+    return not char.isalnum() and char not in ".,/-:"
 
 
 def _fuzzy_span(index: _PageIndex, needle: str) -> tuple[int, int] | None:
@@ -130,7 +137,10 @@ def quote_supports(value: Any, quote: str, *, identifier: bool = False) -> bool:
         numbers = numbers_in(quote)
         if abs(value) in numbers:
             return True
-        # A GST invoice prints CGST and SGST separately; tax_amount is their sum.
+        # A GST invoice prints CGST and SGST separately; tax_amount is their sum. The two are
+        # equal by law, so one of them, named, is evidence for twice its amount.
+        if re.search(r"(?i)\b[CS]GST\b", quote) and abs(value) in [2 * n for n in numbers]:
+            return True
         return any(
             sum(group, Decimal(0)) == abs(value)
             for size in (2, 3)

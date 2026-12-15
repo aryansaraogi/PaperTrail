@@ -896,13 +896,15 @@ def plan(n: int) -> list[str]:
     return [kind for kind, count in counts.items() for _ in range(count)]
 
 
-def generate(n: int, out: Path, seed: int = 7) -> list[Doc]:
+def generate(n: int, out: Path, seed: int = 7, special: int | None = None) -> list[Doc]:
+    """n documents, plus `special` duplicates. `special` documents also get wrong totals."""
     out.mkdir(parents=True, exist_ok=True)
     gen = Generator(seed)
     rng = gen.rng
     kinds = plan(n)
-    # At least three of each, or detection recall says little.
-    special = max(3, round(n * 0.025))
+    # At least three of each by default, or detection recall says little.
+    if special is None:
+        special = max(3, round(n * 0.025))
     docs: list[Doc] = []
     invoice_count = 0
     for index, kind in enumerate(kinds, start=1):
@@ -951,7 +953,12 @@ def _rebuild(doc: Doc, gen: Generator, layout: int) -> Callable[[Canvas], int]:
 def _break_totals(doc: Doc, gen: Generator, out: Path, rng: random.Random) -> None:
     data = doc.data
     assert data is not None
-    data.total = data.total + money(rng.choice([100, 500, 1000, 2000]))
+    # SPEC §8.2 tolerates 1.00 or 0.5%, whichever is larger. Smaller errors would count as
+    # adding up, so the planted error is 2% to 6% of the total, in round hundreds.
+    error = max(
+        Decimal(100), (data.total * Decimal(rng.uniform(0.02, 0.06))).quantize(Decimal(100))
+    )
+    data.total = data.total + error
     doc.truth["invoice"]["total_amount"] = str(data.total)
     doc.bad_totals = True
     pdf, _ = render(_rebuild(doc, gen, int(doc.layout[-1])))

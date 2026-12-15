@@ -1,0 +1,152 @@
+[
+  {
+    "file": "invoice-001.pdf",
+    "doc_type": "invoice",
+    "layout": "invoice-1",
+    "truth": {
+      "vendor": {
+        "name": "Dani Paper Co Enterprises",
+        "gstin": "27XQKOV7474A2ZT"
+      },
+      "invoice": {
+        "invoice_number": "INV-18336",
+        "invoice_date": "2026-11-26",
+        "due_date": "2026-12-11",
+        "currency": "INR",
+        "subtotal": "430333.00",
+        "tax_amount": "77459.94",
+        "total_amount": "507792.94",
+        "po_number": "PO-3526"
+      },
+      "line_items": [
+        {
+          "description": "Pest control visit",
+          "quantity": "6",
+          "unit_price": "3956.00",
+          "amount": "23736.00"
+        },
+        {
+          "description": "Security guard, per shift",
+          "quantity": "2",
+          "unit_price": "1269.00",
+          "amount": "2538.00"
+        },
+        {
+          "description": "Security guard, per shift",
+          "quantity": "1",
+          "unit_price": "991.00",
+          "amount": "991.00"
+        },
+        {
+          "description": "LED tube light",
+          "quantity": "10",
+          "unit_price": "217.00",
+          "amount": "2170.00"
+        },
+        {
+          "description": "AC servicing",
+          "quantity": "1",
+          "unit_price": "2108.00",
+          "amount": "2108.00"
+        },
+        {
+          "description": "Housekeeping service, monthly",
+          "quantity": "10",
+          "unit_price": "39879.00",
+          "amount": "398790.00"
+        }
+      ]
+    },
+    "scanned": false,
+    "duplicate_of": null,
+    "bad_totals": false,
+    "pages": 1,
+    "notes": []
+  },
+  {
+    "file": "invoice-002-scan.jpg",
+    "doc_type": "invoice",
+    "layout": "invoice-2",
+    "truth": {
+      "vendor": {
+        "name": "Ranganathan Agencies & Co",
+        "gstin": "24DBOGT3065P3ZA"
+      },
+      "invoice": {
+        "invoice_number": "RA-5039",
+        "invoice_date": "2026-02-07",
+        "due_date": "2026-03-09",
+        "currency": "INR",
+        "subtotal": "59032.00",
+        "tax_amount": "10625.76",
+        "total_amount": "69657.76",
+        "po_number": "PO-8772"
+      },
+      "line_items": [
+        {
+          "description": "USB-C docking station",
+          "quantity": "8",
+          "unit_price": "7379.00",
+          "amount": "59032.00"
+        }
+      ]
+    },
+    "scanned": true,
+    "duplicate_of": null,
+    "bad_totals": false,
+    "pages": 1,
+    "notes": []
+  },
+  {
+    "file": "receipt-013.pdf",
+    "doc_type": "receipt",
+    "layout": "receipt",
+    "truth": {
+      "vendor": {
+        "name": "Rastogi Paper Co Industries",
+        "gstin": "27NHVHI2048Y5Z3"
+      },
+      "receipt": {
+        "receipt_date": "2026-08-03",
+        "currency": "INR",
+        "total_amount": "2825.00",
+        "payment_method": "Cash"
+      }
+    },
+    "scanned": false,
+    "duplicate_of": null,
+    "bad_totals": false,
+    "pages": 1,
+    "notes": []
+  },
+  {
+    "file": "contract-018-scan.jpg",
+    "doc_type": "contract",
+    "layout": "contract",
+    "truth": {
+      "contract": {
+        "title": "Service Agreement",
+        "effective_date": "2026-09-04",
+        "end_date": "2027-03-04",
+        "contract_value": "360000.00",
+        "currency": "INR",
+        "governing_law": "India"
+      },
+      "parties": [
+        {
+          "party_name": "Northwind Analytics Pvt Ltd",
+          "role": "client"
+        },
+        {
+          "party_name": "Virk Textiles Industries",
+          "role": "vendor"
+        }
+      ]
+    },
+    "scanned": true,
+    "duplicate_of": null,
+    "bad_totals": false,
+    "pages": 1,
+    "notes": []
+  }
+]

@@ -33,6 +33,7 @@ PAGE = words(
     "Polyester box 5 500.00 2,500.00",
     "Labels 10 1.00 10.00",
     "Total ₹ 15,010.00",
+    "Grand Total (Rs.) 18,700.00",
 )
 
 
@@ -101,3 +102,14 @@ def test_quote_must_contain_the_value(value, quote, expected):
 def test_identifiers_must_appear_in_the_quote():
     assert quote_supports("ST/2026/0042", "No: ST/2026/0042", identifier=True)
     assert not quote_supports("ST/2026/0043", "No: ST/2026/0042", identifier=True)
+
+
+def test_punctuation_next_to_a_word_is_a_boundary():
+    assert match_quote(PAGE, "Rs.")["y0"] == 120
+    # A separator inside a number does not: 250 is not on this page.
+    assert match_quote(PAGE, "250") is None
+
+
+def test_one_named_gst_half_supports_the_whole_tax():
+    assert quote_supports(Decimal("2700.00"), "CGST @ 9% 1,350.00")
+    assert not quote_supports(Decimal("2700.00"), "Discount 1,350.00")

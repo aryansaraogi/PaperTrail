@@ -121,6 +121,19 @@ def check_date_order(
     return ValidationResult(code, end >= start, message, {"start": start, "end": end}, target)
 
 
+def check_dated(value: date | None, today: date, target: Target, name: str) -> ValidationResult:
+    """The record's own date: present, and not in the future."""
+    if value is None:
+        return ValidationResult(
+            "MISSING_VALUE",
+            False,
+            f"The {name} could not be read. Enter it from the document",
+            {},
+            target,
+        )
+    return check_not_future(value, today, target)
+
+
 def check_currency(code: str, target: Target | None = None) -> ValidationResult:
     return ValidationResult(
         "INVALID_CURRENCY",
@@ -163,7 +176,7 @@ def _validate_invoice(session: Session, invoice: Invoice, today: date) -> list[V
     subtotal, tax, total = invoice.subtotal, invoice.tax_amount, invoice.total_amount
     results = [
         check_currency(invoice.currency, target("currency")),
-        check_not_future(invoice.invoice_date, today, target("invoice_date")),
+        check_dated(invoice.invoice_date, today, target("invoice_date"), "invoice date"),
         *_lines(items, "invoice_line_items"),
     ]
     if items:
@@ -173,7 +186,7 @@ def _validate_invoice(session: Session, invoice: Invoice, today: date) -> list[V
         results.append(
             check_grand_total(subtotal, tax or Decimal(0), total, target("total_amount"))
         )
-    if invoice.due_date is not None:
+    if invoice.due_date is not None and invoice.invoice_date is not None:
         results.append(
             check_date_order(
                 invoice.invoice_date,
@@ -197,6 +210,8 @@ def _check_duplicate_invoice(session: Session, invoice: Invoice) -> ValidationRe
         same_number = _canonical(other.invoice_number) == _canonical(invoice.invoice_number)
         same_total = (
             other.total_amount == invoice.total_amount
+            and other.invoice_date is not None
+            and invoice.invoice_date is not None
             and abs(other.invoice_date - invoice.invoice_date) <= DUPLICATE_WINDOW
         )
         if same_number or same_total:
@@ -207,18 +222,22 @@ def _check_duplicate_invoice(session: Session, invoice: Invoice) -> ValidationRe
 def _validate_receipt(session: Session, receipt: Receipt, today: date) -> list[ValidationResult]:
     # Receipts have no number, and buying the same thing on consecutive days is normal,
     # so only the same day counts here.
-    other = session.scalars(
-        select(Receipt).where(
-            Receipt.vendor_id == receipt.vendor_id,
-            Receipt.id != receipt.id,
-            Receipt.total_amount == receipt.total_amount,
-            Receipt.receipt_date == receipt.receipt_date,
-        )
-    ).first()
+    other = (
+        session.scalars(
+            select(Receipt).where(
+                Receipt.vendor_id == receipt.vendor_id,
+                Receipt.id != receipt.id,
+                Receipt.total_amount == receipt.total_amount,
+                Receipt.receipt_date == receipt.receipt_date,
+            )
+        ).first()
+        if receipt.receipt_date is not None
+        else None
+    )
     return [
         check_currency(receipt.currency, Target("receipts", receipt.id, "currency")),
-        check_not_future(
-            receipt.receipt_date, today, Target("receipts", receipt.id, "receipt_date")
+        check_dated(
+            receipt.receipt_date, today, Target("receipts", receipt.id, "receipt_date"), "date"
         ),
         _duplicate("receipts", receipt.id, other.id, other.document_id)
         if other
@@ -234,7 +253,9 @@ def _validate_purchase_order(
     ).all()
     results = [
         check_currency(order.currency, Target("purchase_orders", order.id, "currency")),
-        check_not_future(order.po_date, today, Target("purchase_orders", order.id, "po_date")),
+        check_dated(
+            order.po_date, today, Target("purchase_orders", order.id, "po_date"), "order date"
+        ),
         *_lines(items, "purchase_order_items"),
     ]
     if items:
@@ -253,6 +274,9 @@ def _validate_purchase_order(
 
 
 def _validate_contract(contract: Contract) -> list[ValidationResult]:
+    target = Target("contracts", contract.id, "effective_date")
+    if contract.effective_date is None:
+        return [check_dated(None, date.today(), target, "start date")]
     results = []
     if contract.currency is not None:
         results.append(
