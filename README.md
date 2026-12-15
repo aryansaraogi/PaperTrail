@@ -83,34 +83,34 @@ Agents use Claude Code's default model unless `CLAUDE_MODEL` is set in `.env`. O
 
 ## Results
 
-From `make eval N=50` on 15 December 2026: 50 synthetic documents (30 invoices in five layouts, 10 receipts, 6 purchase orders, 4 contracts), plus 3 planted duplicates, so 53 files. 12 of them were scans, and 6 had more than one page. The agents ran on `claude-sonnet-5-5`, two documents at a time. The full output, document by document, is in [eval/results/20261215-1332.json](eval/results/20261215-1332.json).
+From `make eval N=50` on 15 December 2026: 50 synthetic documents (30 invoices in five layouts, 10 receipts, 6 purchase orders, 4 contracts), plus 3 planted duplicates, so 53 files. 12 of them were scans, and 6 had more than one page. The agents ran on `claude-sonnet-5-5`, two documents at a time. The full output, document by document, is in [eval/results/20261215-1417.json](eval/results/20261215-1417.json).
 
 | Metric | Result |
 |---|---|
-| Field-level accuracy, all fields | 96.9% (1,721 of 1,776) |
+| Field-level accuracy, all fields | 98.8% (1,755 of 1,776) |
 | … invoices | 98.7% |
 | … receipts | 100.0% |
-| … purchase orders | 76.3% |
+| … purchase orders | 99.3% |
 | … contracts | 100.0% |
-| … digital PDFs | 97.6% |
+| … digital PDFs | 99.9% |
 | … scans (OCR) | 93.8% |
 | Document type accuracy | 100.0% |
 | Duplicate detection recall (3 planted) | 66.7% |
 | Bad-total detection recall (3 planted) | 100.0% |
-| Fields sent to review | 0.8% |
-| Agent time per document | 65.3 s |
-| Wall-clock time per document (2 in parallel) | 34.9 s |
-| Cost per document (API list price) | $0.067 |
+| Fields sent to review | 0.9% |
+| Agent time per document | 39.1 s |
+| Wall-clock time per document (2 in parallel) | 20.7 s |
+| Cost per document (API list price) | $0.065 |
 
-On a Claude Pro plan, the whole run used about 35% of one 5-hour usage window.
+On a Claude Pro plan, the run used about 30% of one 5-hour usage window.
 
-Almost all the errors come from three documents:
+All 21 wrong fields come from scans, and all but one from two documents:
 
-- **`po-041.pdf` stored nothing** (34 fields). The agent looked for its tools while the docs MCP server was still starting on the busy machine, found none, and stopped. This one document is the whole gap for purchase orders: without it they score 99.1%, and all fields 98.8%. Since this run, the worker gives a stage a second try when it stores nothing and flags nothing. That fix is covered by a test but not yet re-measured.
 - **`invoice-008-scan.png` stored nothing** (18 fields). OCR turned the vendor's name into "a RS". The agent did not guess a name and sent the document to review instead. Its later digital copy then had nothing to be compared with, so it was stored as new: that is the missed duplicate.
-- **A GSTIN misread on `invoice-029-scan.pdf`** (`07…9414I3ZN` became `O7…941413ZN`). The GSTIN check flagged it for review. The vendor is shared, and stored vendor details are never overwritten, so the same wrong GSTIN also counts against a later purchase order from that vendor until someone corrects it.
+- **A GSTIN misread on `invoice-029-scan.pdf`** (`07…9414I3ZN` became `O7…941413ZN`). The GSTIN check flagged it for review. The vendor is shared, and stored vendor details are never overwritten, so the same wrong GSTIN also counts against a later purchase order from that vendor until someone corrects it (2 fields).
+- **One quantity misread** on another scan.
 
-The remaining error is a single quantity misread on a scan.
+An earlier run on the same documents ([eval/results/20261215-1332.json](eval/results/20261215-1332.json)) scored 96.9%. There, one purchase order stored nothing: its agent looked for tools while the docs MCP server was still starting on the busy machine, and gave up. Since then, a stage that stores and flags nothing gets a second try, and the docs server starts faster. That retry did not trigger in the run above, because every server came up in time; a test covers it.
 
 ## Using the MCP servers directly
 

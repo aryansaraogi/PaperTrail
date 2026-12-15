@@ -1,0 +1,658 @@
+{
+  "run_at": "2026-12-15T08:47:20+00:00",
+  "documents": 53,
+  "model": "claude-sonnet-5-5",
+  "field_accuracy": {
+    "accuracy": 0.9882,
+    "correct": 1755,
+    "total": 1776
+  },
+  "field_accuracy_by_doc_type": {
+    "invoice": {
+      "accuracy": 0.9869,
+      "correct": 1508,
+      "total": 1528
+    },
+    "receipt": {
+      "accuracy": 1.0,
+      "correct": 60,
+      "total": 60
+    },
+    "purchase_order": {
+      "accuracy": 0.9932,
+      "correct": 147,
+      "total": 148
+    },
+    "contract": {
+      "accuracy": 1.0,
+      "correct": 40,
+      "total": 40
+    }
+  },
+  "field_accuracy_by_source": {
+    "digital": {
+      "accuracy": 0.9993,
+      "correct": 1453,
+      "total": 1454
+    },
+    "scanned": {
+      "accuracy": 0.9379,
+      "correct": 302,
+      "total": 322
+    }
+  },
+  "field_accuracy_by_field": {
+    "contract.contract_value": {
+      "accuracy": 1.0,
+      "correct": 4,
+      "total": 4
+    },
+    "contract.currency": {
+      "accuracy": 1.0,
+      "correct": 4,
+      "total": 4
+    },
+    "contract.effective_date": {
+      "accuracy": 1.0,
+      "correct": 4,
+      "total": 4
+    },
+    "contract.end_date": {
+      "accuracy": 1.0,
+      "correct": 4,
+      "total": 4
+    },
+    "contract.governing_law": {
+      "accuracy": 1.0,
+      "correct": 4,
+      "total": 4
+    },
+    "contract.title": {
+      "accuracy": 1.0,
+      "correct": 4,
+      "total": 4
+    },
+    "invoice.currency": {
+      "accuracy": 0.9667,
+      "correct": 29,
+      "total": 30
+    },
+    "invoice.due_date": {
+      "accuracy": 0.9667,
+      "correct": 29,
+      "total": 30
+    },
+    "invoice.invoice_date": {
+      "accuracy": 0.9667,
+      "correct": 29,
+      "total": 30
+    },
+    "invoice.invoice_number": {
+      "accuracy": 0.9667,
+      "correct": 29,
+      "total": 30
+    },
+    "invoice.po_number": {
+      "accuracy": 0.9667,
+      "correct": 29,
+      "total": 30
+    },
+    "invoice.subtotal": {
+      "accuracy": 0.9667,
+      "correct": 29,
+      "total": 30
+    },
+    "invoice.tax_amount": {
+      "accuracy": 0.9667,
+      "correct": 29,
+      "total": 30
+    },
+    "invoice.total_amount": {
+      "accuracy": 0.9667,
+      "correct": 29,
+      "total": 30
+    },
+    "line.amount": {
+      "accuracy": 0.994,
+      "correct": 333,
+      "total": 335
+    },
+    "line.description": {
+      "accuracy": 0.994,
+      "correct": 333,
+      "total": 335
+    },
+    "line.quantity": {
+      "accuracy": 0.991,
+      "correct": 332,
+      "total": 335
+    },
+    "line.unit_price": {
+      "accuracy": 0.994,
+      "correct": 333,
+      "total": 335
+    },
+    "party.party_name": {
+      "accuracy": 1.0,
+      "correct": 8,
+      "total": 8
+    },
+    "party.role": {
+      "accuracy": 1.0,
+      "correct": 8,
+      "total": 8
+    },
+    "purchase_order.currency": {
+      "accuracy": 1.0,
+      "correct": 6,
+      "total": 6
+    },
+    "purchase_order.po_date": {
+      "accuracy": 1.0,
+      "correct": 6,
+      "total": 6
+    },
+    "purchase_order.po_number": {
+      "accuracy": 1.0,
+      "correct": 6,
+      "total": 6
+    },
+    "purchase_order.total_amount": {
+      "accuracy": 1.0,
+      "correct": 6,
+      "total": 6
+    },
+    "receipt.currency": {
+      "accuracy": 1.0,
+      "correct": 10,
+      "total": 10
+    },
+    "receipt.payment_method": {
+      "accuracy": 1.0,
+      "correct": 10,
+      "total": 10
+    },
+    "receipt.receipt_date": {
+      "accuracy": 1.0,
+      "correct": 10,
+      "total": 10
+    },
+    "receipt.total_amount": {
+      "accuracy": 1.0,
+      "correct": 10,
+      "total": 10
+    },
+    "vendor.gstin": {
+      "accuracy": 0.9348,
+      "correct": 43,
+      "total": 46
+    },
+    "vendor.name": {
+      "accuracy": 0.9783,
+      "correct": 45,
+      "total": 46
+    }
+  },
+  "doc_type_accuracy": 1.0,
+  "duplicate_recall": 0.6667,
+  "duplicates": 3,
+  "exception_recall": 1.0,
+  "exceptions": 3,
+  "review_rate": 0.0085,
+  "status": {
+    "stored": 41,
+    "needs_review": 12
+  },
+  "agent_seconds_per_document": 39.1,
+  "wall_seconds_per_document": 20.7,
+  "cost_usd_per_document": 0.0653,
+  "cost_usd_total": 3.46,
+  "per_document": [
+    {
+      "file": "invoice-001-scan.jpg",
+      "status": "needs_review",
+      "doc_type": "invoice",
+      "fields_correct": 33,
+      "fields_total": 34,
+      "wrong": [
+        "line.quantity"
+      ]
+    },
+    {
+      "file": "invoice-002.pdf",
+      "status": "needs_review",
+      "doc_type": "invoice",
+      "fields_correct": 14,
+      "fields_total": 14,
+      "wrong": []
+    },
+    {
+      "file": "invoice-003.pdf",
+      "status": "stored",
+      "doc_type": "invoice",
+      "fields_correct": 22,
+      "fields_total": 22,
+      "wrong": []
+    },
+    {
+      "file": "invoice-004.pdf",
+      "status": "needs_review",
+      "doc_type": "invoice",
+      "exception_flagged": true,
+      "fields_correct": 170,
+      "fields_total": 170,
+      "wrong": []
+    },
+    {
+      "file": "invoice-005-scan.jpg",
+      "status": "needs_review",
+      "doc_type": "invoice",
+      "fields_correct": 14,
+      "fields_total": 14,
+      "wrong": []
+    },
+    {
+      "file": "invoice-006.pdf",
+      "status": "needs_review",
+      "doc_type": "invoice",
+      "exception_flagged": true,
+      "fields_correct": 14,
+      "fields_total": 14,
+      "wrong": []
+    },
+    {
+      "file": "invoice-007.pdf",
+      "status": "stored",
+      "doc_type": "invoice",
+      "fields_correct": 22,
+      "fields_total": 22,
+      "wrong": []
+    },
+    {
+      "file": "invoice-008-scan.png",
+      "status": "needs_review",
+      "doc_type": "invoice",
+      "fields_correct": 0,
+      "fields_total": 18,
+      "wrong": [
+        "invoice.invoice_number",
+        "invoice.invoice_date",
+        "invoice.due_date",
+        "invoice.currency",
+        "invoice.subtotal",
+        "invoice.tax_amount",
+        "invoice.total_amount",
+        "invoice.po_number",
+        "vendor.name",
+        "vendor.gstin",
+        "line.description",
+        "line.quantity",
+        "line.unit_price",
+        "line.amount",
+        "line.description",
+        "line.quantity",
+        "line.unit_price",
+        "line.amount"
+      ]
+    },
+    {
+      "file": "invoice-009.pdf",
+      "status": "stored",
+      "doc_type": "invoice",
+      "fields_correct": 178,
+      "fields_total": 178,
+      "wrong": []
+    },
+    {
+      "file": "invoice-010.pdf",
+      "status": "needs_review",
+      "doc_type": "invoice",
+      "exception_flagged": true,
+      "fields_correct": 14,
+      "fields_total": 14,
+      "wrong": []
+    },
+    {
+      "file": "invoice-011.pdf",
+      "status": "stored",
+      "doc_type": "invoice",
+      "fields_correct": 26,
+      "fields_total": 26,
+      "wrong": []
+    },
+    {
+      "file": "invoice-012.pdf",
+      "status": "stored",
+      "doc_type": "invoice",
+      "fields_correct": 34,
+      "fields_total": 34,
+      "wrong": []
+    },
+    {
+      "file": "invoice-013.pdf",
+      "status": "stored",
+      "doc_type": "invoice",
+      "fields_correct": 14,
+      "fields_total": 14,
+      "wrong": []
+    },
+    {
+      "file": "invoice-014.pdf",
+      "status": "stored",
+      "doc_type": "invoice",
+      "fields_correct": 134,
+      "fields_total": 134,
+      "wrong": []
+    },
+    {
+      "file": "invoice-015.pdf",
+      "status": "stored",
+      "doc_type": "invoice",
+      "fields_correct": 18,
+      "fields_total": 18,
+      "wrong": []
+    },
+    {
+      "file": "invoice-016.pdf",
+      "status": "stored",
+      "doc_type": "invoice",
+      "fields_correct": 14,
+      "fields_total": 14,
+      "wrong": []
+    },
+    {
+      "file": "invoice-017-scan.png",
+      "status": "stored",
+      "doc_type": "invoice",
+      "fields_correct": 14,
+      "fields_total": 14,
+      "wrong": []
+    },
+    {
+      "file": "invoice-018.pdf",
+      "status": "stored",
+      "doc_type": "invoice",
+      "fields_correct": 30,
+      "fields_total": 30,
+      "wrong": []
+    },
+    {
+      "file": "invoice-019.pdf",
+      "status": "stored",
+      "doc_type": "invoice",
+      "fields_correct": 146,
+      "fields_total": 146,
+      "wrong": []
+    },
+    {
+      "file": "invoice-020.pdf",
+      "status": "stored",
+      "doc_type": "invoice",
+      "fields_correct": 38,
+      "fields_total": 38,
+      "wrong": []
+    },
+    {
+      "file": "invoice-021.pdf",
+      "status": "stored",
+      "doc_type": "invoice",
+      "fields_correct": 38,
+      "fields_total": 38,
+      "wrong": []
+    },
+    {
+      "file": "invoice-022.pdf",
+      "status": "stored",
+      "doc_type": "invoice",
+      "fields_correct": 38,
+      "fields_total": 38,
+      "wrong": []
+    },
+    {
+      "file": "invoice-023.pdf",
+      "status": "stored",
+      "doc_type": "invoice",
+      "fields_correct": 22,
+      "fields_total": 22,
+      "wrong": []
+    },
+    {
+      "file": "invoice-024.pdf",
+      "status": "stored",
+      "doc_type": "invoice",
+      "fields_correct": 154,
+      "fields_total": 154,
+      "wrong": []
+    },
+    {
+      "file": "invoice-025.pdf",
+      "status": "stored",
+      "doc_type": "invoice",
+      "fields_correct": 38,
+      "fields_total": 38,
+      "wrong": []
+    },
+    {
+      "file": "invoice-026.pdf",
+      "status": "stored",
+      "doc_type": "invoice",
+      "fields_correct": 34,
+      "fields_total": 34,
+      "wrong": []
+    },
+    {
+      "file": "invoice-027.pdf",
+      "status": "stored",
+      "doc_type": "invoice",
+      "fields_correct": 22,
+      "fields_total": 22,
+      "wrong": []
+    },
+    {
+      "file": "invoice-028.pdf",
+      "status": "stored",
+      "doc_type": "invoice",
+      "fields_correct": 18,
+      "fields_total": 18,
+      "wrong": []
+    },
+    {
+      "file": "invoice-029-scan.pdf",
+      "status": "needs_review",
+      "doc_type": "invoice",
+      "fields_correct": 157,
+      "fields_total": 158,
+      "wrong": [
+        "vendor.gstin"
+      ]
+    },
+    {
+      "file": "invoice-030.pdf",
+      "status": "stored",
+      "doc_type": "invoice",
+      "fields_correct": 38,
+      "fields_total": 38,
+      "wrong": []
+    },
+    {
+      "file": "receipt-031.pdf",
+      "status": "stored",
+      "doc_type": "receipt",
+      "fields_correct": 6,
+      "fields_total": 6,
+      "wrong": []
+    },
+    {
+      "file": "receipt-032.pdf",
+      "status": "stored",
+      "doc_type": "receipt",
+      "fields_correct": 6,
+      "fields_total": 6,
+      "wrong": []
+    },
+    {
+      "file": "receipt-033-scan.jpg",
+      "status": "stored",
+      "doc_type": "receipt",
+      "fields_correct": 6,
+      "fields_total": 6,
+      "wrong": []
+    },
+    {
+      "file": "receipt-034-scan.png",
+      "status": "needs_review",
+      "doc_type": "receipt",
+      "fields_correct": 6,
+      "fields_total": 6,
+      "wrong": []
+    },
+    {
+      "file": "receipt-035.pdf",
+      "status": "stored",
+      "doc_type": "receipt",
+      "fields_correct": 6,
+      "fields_total": 6,
+      "wrong": []
+    },
+    {
+      "file": "receipt-036.pdf",
+      "status": "stored",
+      "doc_type": "receipt",
+      "fields_correct": 6,
+      "fields_total": 6,
+      "wrong": []
+    },
+    {
+      "file": "receipt-037-scan.png",
+      "status": "stored",
+      "doc_type": "receipt",
+      "fields_correct": 6,
+      "fields_total": 6,
+      "wrong": []
+    },
+    {
+      "file": "receipt-038.pdf",
+      "status": "stored",
+      "doc_type": "receipt",
+      "fields_correct": 6,
+      "fields_total": 6,
+      "wrong": []
+    },
+    {
+      "file": "receipt-039.pdf",
+      "status": "stored",
+      "doc_type": "receipt",
+      "fields_correct": 6,
+      "fields_total": 6,
+      "wrong": []
+    },
+    {
+      "file": "receipt-040.pdf",
+      "status": "needs_review",
+      "doc_type": "receipt",
+      "fields_correct": 6,
+      "fields_total": 6,
+      "wrong": []
+    },
+    {
+      "file": "po-041.pdf",
+      "status": "stored",
+      "doc_type": "purchase_order",
+      "fields_correct": 34,
+      "fields_total": 34,
+      "wrong": []
+    },
+    {
+      "file": "po-042.pdf",
+      "status": "stored",
+      "doc_type": "purchase_order",
+      "fields_correct": 30,
+      "fields_total": 30,
+      "wrong": []
+    },
+    {
+      "file": "po-043.pdf",
+      "status": "stored",
+      "doc_type": "purchase_order",
+      "fields_correct": 14,
+      "fields_total": 14,
+      "wrong": []
+    },
+    {
+      "file": "po-044-scan.png",
+      "status": "stored",
+      "doc_type": "purchase_order",
+      "fields_correct": 30,
+      "fields_total": 30,
+      "wrong": []
+    },
+    {
+      "file": "po-045-scan.png",
+      "status": "stored",
+      "doc_type": "purchase_order",
+      "fields_correct": 26,
+      "fields_total": 26,
+      "wrong": []
+    },
+    {
+      "file": "po-046.pdf",
+      "status": "stored",
+      "doc_type": "purchase_order",
+      "fields_correct": 13,
+      "fields_total": 14,
+      "wrong": [
+        "vendor.gstin"
+      ]
+    },
+    {
+      "file": "contract-047-scan.jpg",
+      "status": "stored",
+      "doc_type": "contract",
+      "fields_correct": 10,
+      "fields_total": 10,
+      "wrong": []
+    },
+    {
+      "file": "contract-048.pdf",
+      "status": "stored",
+      "doc_type": "contract",
+      "fields_correct": 10,
+      "fields_total": 10,
+      "wrong": []
+    },
+    {
+      "file": "contract-049.pdf",
+      "status": "stored",
+      "doc_type": "contract",
+      "fields_correct": 10,
+      "fields_total": 10,
+      "wrong": []
+    },
+    {
+      "file": "contract-050.pdf",
+      "status": "stored",
+      "doc_type": "contract",
+      "fields_correct": 10,
+      "fields_total": 10,
+      "wrong": []
+    },
+    {
+      "file": "invoice-051-copy.pdf",
+      "status": "stored",
+      "doc_type": "invoice",
+      "duplicate_flagged": false
+    },
+    {
+      "file": "invoice-053-copy-scan.png",
+      "status": "needs_review",
+      "doc_type": "invoice",
+      "duplicate_flagged": true
+    },
+    {
+      "file": "invoice-055-copy.pdf",
+      "status": "needs_review",
+      "doc_type": "invoice",
+      "duplicate_flagged": true
+    }
+  ]
+}
