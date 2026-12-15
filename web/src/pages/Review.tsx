@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { PageSnippet } from '../components/SourceViewer';
+import { PageSnippet, SourceViewer } from '../components/SourceViewer';
 import {
   Button,
   EmptyState,
@@ -36,6 +36,7 @@ export function Review() {
   const notify = useToast();
   const [position, setPosition] = useState(0);
   const [editing, setEditing] = useState(false);
+  const [viewing, setViewing] = useState<QueueItem | null>(null);
   const queue = useQuery({
     queryKey: ['review', 'open'],
     queryFn: () => api<{ total: number; items: QueueItem[] }>('/review?status=open'),
@@ -73,7 +74,10 @@ export function Review() {
       const typing = (event.target as HTMLElement).closest('input, select, textarea');
       const item = items[current];
       if (typing || event.ctrlKey || event.metaKey || event.altKey || !item) return;
-      if (event.key === 'j') move(1);
+      if (event.key === 'Escape') setViewing(null);
+      else if (viewing) return;
+      else if (event.key === 'v') setViewing(item);
+      else if (event.key === 'j') move(1);
       else if (event.key === 'k') move(-1);
       else if (isPending) return;
       else if (event.key === 'a') mutate({ item, action: { kind: 'approve' } });
@@ -87,7 +91,7 @@ export function Review() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [items, current, isPending, move, mutate]);
+  }, [items, current, isPending, move, mutate, viewing]);
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -97,7 +101,8 @@ export function Review() {
         actions={
           items.length > 0 && (
             <p className="hidden text-muted sm:block">
-              <Key>a</Key> approve <Key>c</Key> correct <Key>r</Key> reject <Key>j</Key>
+              <Key>v</Key> view <Key>a</Key> approve <Key>c</Key> correct <Key>r</Key> reject{' '}
+              <Key>j</Key>
               <Key>k</Key> move
             </p>
           )
@@ -126,14 +131,60 @@ export function Review() {
             }}
             onEdit={setEditing}
             onAction={(action) => mutate({ item, action })}
+            onView={() => setViewing(item)}
           />
         ))}
       </ul>
+      {viewing && <DocumentView item={viewing} onClose={() => setViewing(null)} />}
       {queue.data && queue.data.total > items.length && (
         <p className="mt-4 text-center text-muted">
           {queue.data.total - items.length} more follow once these are done.
         </p>
       )}
+    </div>
+  );
+}
+
+/** The whole document, opened at the item's page with its value highlighted. */
+function DocumentView({ item, onClose }: { item: QueueItem; onClose: () => void }) {
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={`${item.filename}, full document`}
+      className="fixed inset-0 z-40 flex justify-end bg-black/40"
+      onClick={onClose}
+    >
+      <div
+        className="flex h-full w-full max-w-4xl flex-col border-l border-line bg-panel shadow-xl"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-2">
+          <h2 className="truncate font-semibold">{item.filename}</h2>
+          <div className="flex shrink-0 gap-1">
+            <a
+              href={`/api/documents/${item.document_id}/file`}
+              target="_blank"
+              rel="noreferrer"
+              className="rounded-md px-3 py-1.5 font-medium text-muted hover:bg-sunken hover:text-ink"
+            >
+              Open in new tab
+            </a>
+            <Button variant="ghost" onClick={onClose}>
+              Close
+            </Button>
+          </div>
+        </div>
+        <div className="min-h-0 flex-1">
+          <SourceViewer
+            target={{
+              document_id: item.document_id,
+              mime_type: item.mime_type,
+              ...item.location,
+            }}
+          />
+        </div>
+      </div>
     </div>
   );
 }
@@ -154,6 +205,7 @@ function ReviewCard({
   onFocus,
   onEdit,
   onAction,
+  onView,
 }: {
   item: QueueItem;
   active: boolean;
@@ -162,6 +214,7 @@ function ReviewCard({
   onFocus: () => void;
   onEdit: (editing: boolean) => void;
   onAction: (action: Action) => void;
+  onView: () => void;
 }) {
   const ref = useRef<HTMLLIElement>(null);
   const stored = item.current_value ?? item.proposed_value;
@@ -307,6 +360,7 @@ function ReviewCard({
             >
               {labels.approve}
             </Button>
+            <Button onClick={onView}>View</Button>
             {item.column_name && (
               <Button disabled={busy} onClick={() => onEdit(true)}>
                 Correct

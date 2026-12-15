@@ -180,8 +180,16 @@ def _validate_invoice(session: Session, invoice: Invoice, today: date) -> list[V
         *_lines(items, "invoice_line_items"),
     ]
     if items:
+        amounts = [i.amount for i in items]
         expected = subtotal if subtotal is not None else total - (tax or Decimal(0))
-        results.append(check_line_total([i.amount for i in items], expected, target("subtotal")))
+        result = check_line_total(amounts, expected, target("subtotal"))
+        # Many invoices print each line with its tax included. Then the lines add up to the
+        # total, not to the amount before tax, and nothing is wrong.
+        if not result.passed and close_enough(sum(amounts, Decimal(0)), total):
+            result = ValidationResult(
+                result.code, True, "Line items include tax and add up to the total"
+            )
+        results.append(result)
     if subtotal is not None:
         results.append(
             check_grand_total(subtotal, tax or Decimal(0), total, target("total_amount"))

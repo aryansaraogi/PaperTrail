@@ -74,3 +74,4 @@ Choices made while building where `SPEC.md` was ambiguous, or where it had to be
 
 - **"Export all data" covers the business tables and `documents`**, a sheet each, with the same text-never-becomes-a-formula rule as the reports. Review items, provenance and the issue log are left out: they are views of the pipeline, not the data.
 - **The cost column is labelled "Est. API cost"**, with a tooltip. On a subscription the figure is not a charge.
+- **Line items may add up to the total instead of the subtotal.** Many real invoices print each line with its tax included. The line-item check passes when the lines match either. Found on real invoices, where it raised 15 false alarms.

@@ -402,3 +402,18 @@ def test_unreadable_date_still_stores_the_invoice(session, document):
     assert stored["ok"], stored
     assert session.get(Invoice, stored["row_id"]).invoice_date is None
     assert "MISSING_VALUE" in failures(session, document)
+
+
+def test_lines_that_include_tax_may_add_up_to_the_total(session, document):
+    """Seen on a real invoice: 211.03 + 354.91 + 177.06 = 743.00 is the total with IGST,
+    while the amount before tax is 629.66."""
+    invoice = add_invoice(
+        document,
+        add_vendor(document),
+        subtotal=f("12500.00", "12,500.00"),
+        tax_amount=f("2250.00", "2,500.00"),
+        total_amount=f("15000.00", "15,000.00"),
+    )
+    add_items(invoice["row_id"])
+    assert "LINE_ITEMS_MISMATCH" not in failures(session, document)
+    assert "TOTAL_MISMATCH" in failures(session, document)
