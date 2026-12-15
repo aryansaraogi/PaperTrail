@@ -149,4 +149,13 @@ For Claude Code: `claude mcp add papertrail-db -- uv run --directory /path/to/pa
 - **Cost figures are API list prices** as reported by Claude Code. On a subscription you pay your plan, not these amounts.
 - **The evaluation uses synthetic documents.** Real invoices are messier, so expect lower accuracy on them.
 
+
+
+[![Architecture diagram of aryansaraogi/papertrail](https://gitdiagram.com/aryansaraogi/papertrail/diagram.png)](https://gitdiagram.com/aryansaraogi/papertrail?utm_source=readme&utm_medium=picture)
+
+
+
+
+
+
 More decisions and their reasons are in [DECISIONS.md](DECISIONS.md). The full specification is in [SPEC.md](SPEC.md).
