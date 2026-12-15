@@ -417,3 +417,19 @@ def test_lines_that_include_tax_may_add_up_to_the_total(session, document):
     add_items(invoice["row_id"])
     assert "LINE_ITEMS_MISMATCH" not in failures(session, document)
     assert "TOTAL_MISMATCH" in failures(session, document)
+
+
+def test_currency_sign_found_as_printed(session, document):
+    """Seen on real invoices: the page says "Rs 1995.00", and the agent quoted "₹"."""
+    invoice = add_invoice(document, add_vendor(document), currency=f("INR", "₹"))
+    assert invoice["fields_flagged"] == []
+    provenance = session.scalars(
+        select(FieldProvenance).where(FieldProvenance.column_name == "currency")
+    ).one()
+    # The sample page prints "Total INR", so that is the quote stored, with its box.
+    assert (provenance.source_quote, provenance.bbox is not None) == ("INR", True)
+
+
+def test_currency_not_printed_at_all_still_goes_to_review(session, document):
+    invoice = add_invoice(document, add_vendor(document), currency=f("USD", "$"))
+    assert invoice["fields_flagged"] == ["currency"]

@@ -113,3 +113,10 @@ def test_punctuation_next_to_a_word_is_a_boundary():
 def test_one_named_gst_half_supports_the_whole_tax():
     assert quote_supports(Decimal("2700.00"), "CGST @ 9% 1,350.00")
     assert not quote_supports(Decimal("2700.00"), "Discount 1,350.00")
+
+
+def test_currency_sign_attached_to_a_number():
+    page = words("Paid ₹100.00", "Change 1,100.50")
+    assert match_quote(page, "₹") == {"x0": 50, "y0": 0, "x1": 120, "y1": 10}
+    # Digits stay joined: "100" is part of larger numbers on this page.
+    assert match_quote(page, "100") is None

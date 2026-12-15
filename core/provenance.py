@@ -68,8 +68,19 @@ def match_quote(words: Sequence[Word], quote: str, near: BBox | None = None) -> 
     while start != -1:
         end = start + len(needle)
         first, last = index.owner[start], index.owner[end - 1]
-        at_start = start == 0 or index.owner[start - 1] != first or _edge(index.text[start - 1])
-        at_end = end == len(index.text) or index.owner[end] != last or _edge(index.text[end])
+        # A quote that starts or ends with a symbol has an edge there: "₹" in "₹100.00".
+        at_start = (
+            start == 0
+            or index.owner[start - 1] != first
+            or _edge(index.text[start - 1])
+            or not needle[0].isalnum()
+        )
+        at_end = (
+            end == len(index.text)
+            or index.owner[end] != last
+            or _edge(index.text[end])
+            or not needle[-1].isalnum()
+        )
         (whole if at_start and at_end else partial).append((first, last))
         start = index.text.find(needle, start + 1)
 

@@ -30,6 +30,25 @@ def normalize_vendor_name(name: str) -> str:
     return " ".join(words)
 
 
+# How each currency is printed. Agents tend to quote the sign they expect ("₹") where the
+# page says "Rs", so a currency quote that is not on the page is looked for in these forms.
+CURRENCY_MARKS = {
+    "INR": ("₹", "Rs.", "Rs", "INR", "Rupees"),
+    "USD": ("$", "US$", "USD"),
+    "EUR": ("€", "EUR"),
+    "GBP": ("£", "GBP"),
+}
+
+
+def locate_currency(words: list[dict[str, Any]], code: str, quote: str) -> tuple[str, BBox | None]:
+    """The way `code` is actually printed on the page, with its box. Keeps `quote` if none
+    of the usual forms is there either."""
+    for mark in CURRENCY_MARKS.get(code, ()):
+        if bbox := match_quote(words, mark):
+            return mark, bbox
+    return quote, None
+
+
 class PageWords:
     """Word boxes per page of one document, loaded on first use."""
 
@@ -74,11 +93,11 @@ def record_fields(
 
     flagged: list[ReviewItem] = []
     for column, extracted in fields.items():
-        bbox = match_quote(
-            pages.get(extracted.page_number),
-            extracted.source_quote,
-            near if extracted.page_number == near_page else None,
-        )
+        quote = extracted.source_quote
+        words = pages.get(extracted.page_number)
+        bbox = match_quote(words, quote, near if extracted.page_number == near_page else None)
+        if bbox is None and column == "currency":
+            quote, bbox = locate_currency(words, str(extracted.value), quote)
         session.add(
             FieldProvenance(
                 extraction_run_id=run_id,
@@ -87,7 +106,7 @@ def record_fields(
                 row_id=row_id,
                 column_name=column,
                 value_text=str(extracted.value),
-                source_quote=extracted.source_quote.replace("\x00", ""),
+                source_quote=quote.replace("\x00", ""),
                 page_number=extracted.page_number,
                 bbox=bbox,
                 confidence=round(extracted.confidence, 3),
@@ -96,9 +115,7 @@ def record_fields(
         problem = None
         if bbox is None:
             problem = ("unmatched_quote", "The quoted text was not found on the page")
-        elif not quote_supports(
-            extracted.value, extracted.source_quote, identifier=column in _IDENTIFIER_COLUMNS
-        ):
+        elif not quote_supports(extracted.value, quote, identifier=column in _IDENTIFIER_COLUMNS):
             problem = ("unmatched_quote", "The quoted text does not contain this value")
         elif extracted.confidence < threshold:
             problem = ("low_confidence", f"Confidence {extracted.confidence:.0%}")
@@ -113,7 +130,7 @@ def record_fields(
                     proposed_value=str(extracted.value),
                     details={
                         "message": problem[1],
-                        "source_quote": extracted.source_quote.replace("\x00", ""),
+                        "source_quote": quote.replace("\x00", ""),
                         "page_number": extracted.page_number,
                         "confidence": extracted.confidence,
                     },
