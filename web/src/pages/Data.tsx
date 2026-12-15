@@ -52,6 +52,15 @@ export function Data() {
       <PageHeader
         title="Data"
         description="Click a value to see where it stands in the original document."
+        actions={
+          <a
+            href="/api/export/xlsx"
+            download
+            className="rounded-md border border-line bg-panel px-3 py-1.5 font-medium hover:bg-sunken"
+          >
+            Export all data to Excel
+          </a>
+        }
       />
       <div role="tablist" className="mb-4 flex flex-wrap gap-1">
         {tables.data?.map(({ name, row_count }) => (

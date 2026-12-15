@@ -1,14 +1,16 @@
 """Browse the extracted tables, and trace each value back to its page."""
 
+from datetime import date
 from typing import Annotated, Any
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, Response
 from sqlalchemy import String, cast, func, or_, select
 from sqlalchemy.orm import Session
 
 from api.deps import DbSession
 from core.catalog import DESCRIPTIONS
 from core.config import get_settings
+from core.export import export_workbook
 from core.models import (
     BUSINESS_MODELS,
     Contract,
@@ -47,6 +49,18 @@ def _kind(column: Any) -> str:
         return "id"
     name = column.type.python_type.__name__
     return {"Decimal": "number", "int": "number", "date": "date"}.get(name, "text")
+
+
+@router.get("/export/xlsx")
+def export_all(session: DbSession) -> Response:
+    """Every business table, and the documents, as sheets of one Excel file."""
+    return Response(
+        export_workbook(session),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={
+            "Content-Disposition": f'attachment; filename="papertrail-data-{date.today()}.xlsx"'
+        },
+    )
 
 
 @router.get("/tables")

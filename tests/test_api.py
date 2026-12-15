@@ -406,3 +406,25 @@ def test_events_reach_the_browser(committed_db):
         thread.join(timeout=10)
     assert received[0]["type"] == "issue.created"
     assert received[0]["data"]["message"] == "Hello"
+
+
+def test_export_all_data(client, session, make_document):
+    from io import BytesIO
+
+    from openpyxl import load_workbook
+
+    process(session, make_document)
+    session.execute(Vendor.__table__.update().values(name="=HYPERLINK(1)"))
+    session.commit()
+    response = client.get("/api/export/xlsx")
+    assert response.status_code == 200
+    assert "papertrail-data-" in response.headers["content-disposition"]
+    book = load_workbook(BytesIO(response.content))
+    assert book.sheetnames[:3] == ["vendors", "invoices", "invoice_line_items"]
+    assert "documents" in book.sheetnames
+    vendors = book["vendors"]
+    assert vendors["B2"].value == "=HYPERLINK(1)" and vendors["B2"].data_type == "s"
+    assert book["invoice_line_items"].max_row == 3
+    invoices = book["invoices"]
+    header = [c.value for c in invoices[1]]
+    assert invoices.cell(2, header.index("total_amount") + 1).value == 17700

@@ -90,7 +90,7 @@ export function DocumentDrawer({ id, onClose }: { id: number; onClose: () => voi
                         <span className="text-muted tabular-nums">
                           {run.status === 'running'
                             ? 'Running…'
-                            : `${formatDuration(run.duration_ms)} · ${formatCost(run.cost_usd)}`}
+                            : `${formatDuration(run.duration_ms)} · est. ${formatCost(run.cost_usd)}`}
                         </span>
                       </p>
                       <p className="text-xs text-muted">

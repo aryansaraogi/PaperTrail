@@ -101,7 +101,12 @@ export function Inbox() {
                 <th className="px-4 py-2.5 font-medium">Type</th>
                 <th className="px-4 py-2.5 font-medium">Added</th>
                 <th className="px-4 py-2.5 text-right font-medium">Agent time</th>
-                <th className="px-4 py-2.5 text-right font-medium">Cost</th>
+                <th
+                  className="px-4 py-2.5 text-right font-medium"
+                  title="What the agents' work would cost at Anthropic API prices. On a Claude subscription you are not billed this; it counts against your plan's usage limit."
+                >
+                  Est. API cost
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
