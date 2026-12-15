@@ -423,7 +423,8 @@ def test_export_all_data(client, session, make_document):
     assert book.sheetnames[:3] == ["vendors", "invoices", "invoice_line_items"]
     assert "documents" in book.sheetnames
     vendors = book["vendors"]
-    assert vendors["B2"].value == "=HYPERLINK(1)" and vendors["B2"].data_type == "s"
+    name = vendors.cell(2, [c.value for c in vendors[1]].index("name") + 1)
+    assert name.value == "=HYPERLINK(1)" and name.data_type == "s"
     assert book["invoice_line_items"].max_row == 3
     invoices = book["invoices"]
     header = [c.value for c in invoices[1]]

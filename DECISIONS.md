@@ -69,3 +69,8 @@ Choices made while building where `SPEC.md` was ambiguous, or where it had to be
 - **Duplicates differ from their original as files** (another layout, or a scan), so the SHA-256 check at upload does not catch them and the content checks have to.
 - **Duplicate documents are not scored for fields**: correctly handled, nothing new is stored for them.
 - **Agents in the evaluation use Sonnet by default** (`--model`). Claude Code's default model on the plan used here costs several times more per document.
+
+## After the build
+
+- **"Export all data" covers the business tables and `documents`**, a sheet each, with the same text-never-becomes-a-formula rule as the reports. Review items, provenance and the issue log are left out: they are views of the pipeline, not the data.
+- **The cost column is labelled "Est. API cost"**, with a tooltip. On a subscription the figure is not a charge.

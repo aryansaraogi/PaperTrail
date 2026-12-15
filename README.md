@@ -69,7 +69,7 @@ make install    # Python and Node dependencies
 make dev        # Postgres, migrations, API, worker and web app
 ```
 
-Open http://localhost:5173. The chip in the top bar shows whether Claude Code is ready. `make seed` drops 20 demo documents into `inbox/`.
+Open http://localhost:5173. The chip in the top bar shows whether Claude Code is ready. `make seed` drops 20 demo documents into `inbox/`. **Export all data to Excel**, on the Data page, downloads every table as a sheet of one workbook.
 
 | Command | What it does |
 |---|---|

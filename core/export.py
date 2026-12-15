@@ -3,6 +3,7 @@
 import io
 from datetime import date, datetime
 from decimal import Decimal
+from typing import Any
 
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill
@@ -29,9 +30,10 @@ def _kind(value: object, column: str) -> Kind:
 def export_workbook(session: Session) -> bytes:
     book = Workbook()
     book.remove(book.worksheets[0])
-    for name, model in {**BUSINESS_MODELS, "documents": Document}.items():
+    tables: dict[str, type[Any]] = {**BUSINESS_MODELS, "documents": Document}
+    for name, model in tables.items():
         sheet = book.create_sheet(name[:31])
-        columns = [c.name for c in model.__table__.columns if c.name not in _SKIP]  # type: ignore[attr-defined]
+        columns = [c.name for c in model.__table__.columns if c.name not in _SKIP]
         for i, column in enumerate(columns, start=1):
             cell = sheet.cell(1, i, column)
             cell.font = Font(bold=True)
