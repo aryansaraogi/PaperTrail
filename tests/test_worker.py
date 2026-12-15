@@ -377,3 +377,96 @@ def test_upload_limit(session, monkeypatch):
     monkeypatch.setattr(get_settings(), "max_upload_mb", 0)
     with pytest.raises(ValueError, match="larger than"):
         ingest(session, "a.pdf", samples.invoice_pdf(), "upload")
+
+
+# --- duplicates of documents that stored nothing ------------------------------------------
+
+
+def unreadable_vendor(document_id: int) -> dict:
+    """What the agent did with the scan in the evaluation: no vendor name, so no invoice."""
+    from mcp_servers import db_server
+
+    db_server.flag_for_review(
+        document_id, "validation_failed", "The vendor's name is not legible", "vendors"
+    )
+    return {"records_created": [], "fields_flagged": 1, "notes": "Vendor name not legible"}
+
+
+def duplicate_reasons(session, document) -> list[str]:
+    return list(
+        session.scalars(
+            select(ReviewItem.reason).where(
+                ReviewItem.document_id == document.id, ReviewItem.reason == "possible_duplicate"
+            )
+        )
+    )
+
+
+def test_clean_copy_after_an_unreadable_scan_is_flagged(session, make_document):
+    scan = make_document()
+    run_next(session, FakeRuntime(extract=unreadable_vendor))
+    copy = make_document(samples.invoice_pdf(pages=2), "copy.pdf")
+    run_next(session, FakeRuntime())
+
+    item = session.scalars(
+        select(ReviewItem).where(ReviewItem.reason == "possible_duplicate")
+    ).one()
+    assert item.document_id == copy.id and item.table_name == "invoices"
+    assert item.details["other_document_id"] == scan.id
+    assert "ST/2026/0042" in item.details["message"]
+
+
+def test_unreadable_scan_after_its_clean_copy_is_flagged(session, make_document):
+    original = make_document()
+    run_next(session, FakeRuntime())
+    scan = make_document(samples.invoice_pdf(pages=2), "scan.pdf")
+    run_next(session, FakeRuntime(extract=unreadable_vendor))
+
+    assert duplicate_reasons(session, scan) == ["possible_duplicate"]
+    assert duplicate_reasons(session, original) == []
+
+
+def test_different_invoice_is_not_a_text_duplicate(session, make_document):
+    make_document()
+    run_next(session, FakeRuntime(extract=unreadable_vendor))
+    other = [
+        (x, y, t.replace("0042", "0099").replace("17,700.00", "18,000.00"), s)
+        for x, y, t, s in samples.INVOICE_LINES
+    ]
+    make_document(samples.invoice_pdf(other), "other.pdf")
+    run_next(
+        session,
+        FakeRuntime(
+            extract=extract_invoice(
+                invoice_number=field("ST/2026/0099"), total_amount=field("18000.00", "18,000.00")
+            )
+        ),
+    )
+    assert (
+        session.scalars(select(ReviewItem).where(ReviewItem.reason == "possible_duplicate")).all()
+        == []
+    )
+
+
+def test_same_number_alone_is_not_enough(session, make_document):
+    """A number found in another text, with a different total, is not taken as a copy."""
+    make_document()
+    run_next(session, FakeRuntime(extract=unreadable_vendor))
+    make_document(samples.invoice_pdf(pages=2), "copy.pdf")
+    run_next(
+        session, FakeRuntime(extract=extract_invoice(total_amount=field("17000.00", "17,700.00")))
+    )
+    assert not any(r.reason == "possible_duplicate" for r in session.scalars(select(ReviewItem)))
+
+
+def test_copy_refused_at_creation_does_not_flag_its_original(session, make_document):
+    """The copy already has its review item from the unique constraint. The original must
+    not be sent to review a second time because of the copy's text."""
+    original = make_document()
+    run_next(session, FakeRuntime())
+    copy = make_document(samples.invoice_pdf(pages=2), "copy.pdf")
+    run_next(session, FakeRuntime())
+    assert duplicate_reasons(session, copy) == ["possible_duplicate"]
+    from core.validation import validate_document
+
+    assert all(r.passed for r in validate_document(session, original.id))

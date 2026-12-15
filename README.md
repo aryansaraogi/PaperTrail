@@ -106,7 +106,7 @@ On a Claude Pro plan, the run used about 30% of one 5-hour usage window.
 
 All 21 wrong fields come from scans, and all but one from two documents:
 
-- **`invoice-008-scan.png` stored nothing** (18 fields). OCR turned the vendor's name into "a RS". The agent did not guess a name and sent the document to review instead. Its later digital copy then had nothing to be compared with, so it was stored as new: that is the missed duplicate.
+- **`invoice-008-scan.png` stored nothing** (18 fields). OCR turned the vendor's name into "a RS". The agent did not guess a name and sent the document to review instead. Its later digital copy then had nothing to be compared with, so it was stored as new: that is the missed duplicate. Since this run, a document that stored nothing is also compared by its page text: invoice number and total. On this run's data, that flags exactly this pair and nothing else.
 - **A GSTIN misread on `invoice-029-scan.pdf`** (`07…9414I3ZN` became `O7…941413ZN`). The GSTIN check flagged it for review. The vendor is shared, and stored vendor details are never overwritten, so the same wrong GSTIN also counts against a later purchase order from that vendor until someone corrects it (2 fields).
 - **One quantity misread** on another scan.
 
@@ -142,7 +142,7 @@ For Claude Code: `claude mcp add papertrail-db -- uv run --directory /path/to/pa
 - **Single user, no login.** The API listens on 127.0.0.1 only and refuses requests from other web origins. Do not expose it to a network.
 - **One document per file.** The intake agent notices when a file holds several documents and says so, but only the first is extracted.
 - **No handwriting.** Tesseract reads printed text. Handwritten amounts end up in review or are missed.
-- **A document held for review is not yet compared with later ones.** If its vendor or number could not be read, a later copy of it is not recognised as a duplicate.
+- **Duplicates of unreadable scans are found by their text.** A scan that stored nothing is matched with stored invoices by invoice number and total. If OCR garbled both of those as well, a later copy is not recognised.
 - **Vendor details are never overwritten automatically.** The first document that names a vendor sets its GSTIN and address. A wrong value there is corrected in review, not by later documents.
 - **Multi-line values.** Addresses and other values that span lines are highlighted by their first line only.
 - **Scheduled reports run only while the API is running.** If the computer sleeps through the scheduled time, the report still runs on waking, within an hour. Runs that fall while the API is stopped are skipped.

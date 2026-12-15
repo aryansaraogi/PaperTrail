@@ -8,14 +8,17 @@ from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import exists, func, literal, or_, select
+from sqlalchemy.dialects.postgresql import aggregate_order_by
 from sqlalchemy.orm import Session
 
 from core.models import (
     Contract,
+    Document,
     FieldProvenance,
     Invoice,
     InvoiceLineItem,
+    Page,
     PurchaseOrder,
     PurchaseOrderItem,
     Receipt,
@@ -224,7 +227,105 @@ def _check_duplicate_invoice(session: Session, invoice: Invoice) -> ValidationRe
         )
         if same_number or same_total:
             return _duplicate("invoices", invoice.id, other.id, other.document_id)
-    return ValidationResult("POSSIBLE_DUPLICATE", True, "No duplicate found")
+    return _unstored_copy(session, invoice) or ValidationResult(
+        "POSSIBLE_DUPLICATE", True, "No duplicate found"
+    )
+
+
+# Text matching. A document whose vendor could not be read stores no invoice, so record
+# checks cannot see it. Its page text is kept, though, and still shows the invoice number
+# and total. Both must match, and short numbers are ignored, so chance matches are rare.
+MIN_TEXT_MATCH_LENGTH = 4
+
+
+def _squashed_text() -> Any:
+    """A document's page text, lowercase, letters and digits only, all pages joined."""
+    letters_and_digits = func.regexp_replace(func.lower(Page.text), "[^a-z0-9]", "", "g")
+    return func.string_agg(letters_and_digits, aggregate_order_by(literal(""), Page.page_number))
+
+
+def _ascii_key(text: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", text.lower())
+
+
+def _amount_key(amount: Decimal) -> str:
+    """49,425.48 on the page and Decimal("49425.48") both become "4942548"."""
+    return f"{amount:.2f}".replace(".", "").lstrip("-")
+
+
+def _without_records() -> Any:
+    """Documents that stored nothing and are not already known as a duplicate: a copy
+    refused when its invoice was created has its own review item, and needs no second."""
+    stored = [
+        exists().where(model.document_id == Page.document_id)
+        for model in (Invoice, Receipt, PurchaseOrder, Contract)
+    ]
+    return ~or_(*stored, _known_duplicate(Page.document_id))
+
+
+def _known_duplicate(document_id: Any) -> Any:
+    return exists().where(
+        ReviewItem.document_id == document_id, ReviewItem.reason == "possible_duplicate"
+    )
+
+
+def _unstored_copy(session: Session, invoice: Invoice) -> ValidationResult | None:
+    """A document that stored nothing but shows this invoice's number and total."""
+    number = _ascii_key(invoice.invoice_number)
+    if len(number) < MIN_TEXT_MATCH_LENGTH:
+        return None
+    text = _squashed_text().label("text")
+    candidates = (
+        select(Page.document_id, text)
+        .where(Page.document_id != invoice.document_id, _without_records())
+        .group_by(Page.document_id)
+        .subquery()
+    )
+    match = session.execute(
+        select(candidates.c.document_id, Document.original_filename)
+        .join(Document, Document.id == candidates.c.document_id)
+        .where(
+            candidates.c.text.contains(number),
+            candidates.c.text.contains(_amount_key(invoice.total_amount)),
+        )
+        .order_by(candidates.c.document_id)
+        .limit(1)
+    ).first()
+    if match is None:
+        return None
+    return ValidationResult(
+        "POSSIBLE_DUPLICATE",
+        False,
+        f"{match.original_filename} shows the same invoice number {invoice.invoice_number} and "
+        f"total {invoice.total_amount}. Nothing was stored for it, so it may be this invoice.",
+        {"other_document_id": match.document_id},
+        Target("invoices", invoice.id),
+    )
+
+
+def _shows_stored_invoice(session: Session, document_id: int) -> ValidationResult | None:
+    """For a document that stored nothing: a stored invoice whose number and total it shows."""
+    if session.scalar(select(_known_duplicate(document_id))):
+        return None
+    text = session.scalar(select(_squashed_text()).where(Page.document_id == document_id))
+    if not text:
+        return None
+    for row in session.execute(
+        select(Invoice.id, Invoice.document_id, Invoice.invoice_number, Invoice.total_amount)
+        .where(Invoice.document_id != document_id)
+        .order_by(Invoice.id)
+    ):
+        number = _ascii_key(row.invoice_number)
+        found = len(number) >= MIN_TEXT_MATCH_LENGTH and number in text
+        if found and _amount_key(row.total_amount) in text:
+            return ValidationResult(
+                "POSSIBLE_DUPLICATE",
+                False,
+                f"This document shows invoice {row.invoice_number} with total "
+                f"{row.total_amount}, already stored from document {row.document_id}.",
+                {"other_row_id": row.id, "other_document_id": row.document_id},
+            )
+    return None
 
 
 def _validate_receipt(session: Session, receipt: Receipt, today: date) -> list[ValidationResult]:
@@ -333,6 +434,8 @@ def validate_document(
         results += _validate_purchase_order(session, order, today)
     for contract in session.scalars(select(Contract).where(Contract.document_id == document_id)):
         results += _validate_contract(contract)
+    if not results and (copy := _shows_stored_invoice(session, document_id)):
+        results.append(copy)
 
     # Only vendors whose GSTIN came from this document, not every vendor it mentions.
     for vendor in session.scalars(
